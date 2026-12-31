@@ -41,20 +41,26 @@ float3 surfaceAt(float2 p, float2 h, float r) {
     return float3(n, k + min(max(f.x, f.y), 0.0) - r);
 }
 
-// Tangent of the refracted deflection (air to n = 1.49).
-// The incident sine eases to zero on the flat face. Limit grazing angles
-// so the last subpixel does not flicker during a slow drag.
-float bendAt(float dist, float width) {
-    float u = sat(1.0 + dist / max(width, 0.5));
+// Tangent of the refracted deflection (air to n = 1.49) and its slope
+// per pixel along the normal. AGSL has no screen-space derivatives.
+float2 bendAt(float dist, float width) {
+    width = max(width, 0.5);
+    float u = sat(1.0 + dist / width);
     // Flatten the last few percent of the shoulder. This bounds
     // the sampling footprint where a moving curved edge is thinnest.
     float tail = sat((u - 0.72) / 0.28);
     u += 0.28 * tail * tail * (1.0 - tail);
-    float si = 0.983 * u * u * (1.0 + (0.62 + 0.75 * sat(curvature)) * (1.0 - u));
+    float bias = 0.62 + 0.75 * sat(curvature);
+    float si = 0.983 * u * u * (1.0 + bias * (1.0 - u));
     float ci = sqrt(max(1.0 - si * si, 0.0));
     float st = 0.67114 * si;
     float ct = sqrt(1.0 - st * st);
-    return (si * ct - ci * st) / max(ci * ct + si * st, 0.001);
+    float turn = (si * ct - ci * st) / max(ci * ct + si * st, 0.001);
+    // Differentiate tan(asin(si) - asin(0.67114 * si)). The tail and
+    // the flat face both have zero slope at their clamped endpoints.
+    float du = (1.0 + tail * (2.0 - 3.0 * tail)) / width;
+    float dsi = 0.983 * u * (2.0 + bias * (2.0 - 3.0 * u)) * du;
+    return float2(turn, (1.0 + turn * turn) * (1.0 / ci - 0.67114 / ct) * dsi);
 }
 
 // The same geometry is used on the picture and on the separate tab layer.
@@ -89,7 +95,7 @@ half4 tabArt(float2 p, float4 lens, float3 edge, float lift, float shown, float 
     }
     float l = sat(curvature);
     float2 q = p - (p-refPoint) * ((0.10+0.102*l)*(1.0-0.63*typeZone)*amount);
-    float turn = bendAt(edge.z,min((10.0+5.4*l)*dp,0.72*min(lens.z,lens.w)));
+    float turn = bendAt(edge.z,min((10.0+5.4*l)*dp,0.72*min(lens.z,lens.w))).x;
 
     float2 tilt = axis / max(float2(1.0),lens.zw);
     q -= (edge.xy * turn * (3.2 + 6.4*l + 2.3*sat(edgeDepth))
@@ -190,6 +196,7 @@ half4 main(float2 p) {
         opened * (0.27 - travel * 0.77) - 0.15 * pinch);
     float2 q = p;
     float2 delta = float2(0.0);
+    float2 raySlope = float2(0.0);
     float lturn = 0.0;
 
     // Trace the lifted tab first. The centre magnifies a small area and
@@ -197,14 +204,16 @@ half4 main(float2 p) {
     if (lensMask > 0.001) {
         float halfLens = min(lens.z,lens.w);
         float lw = min(halfLens * (0.58 + 0.22*curve), (9.0 + 4.0 * curve + 6.2 * lift) * dp);
-        lturn = bendAt(le.z,lw);
+        float2 lensBend = bendAt(le.z,lw);
+        lturn = lensBend.x;
         float2 axis = (p-lens.xy)/lens.zw;
         // The light through the raised rim crosses the optical axis. Let
         // the centre magnify in the direction in which the tab has stretched.
         float2 faceRay = axis * (0.042 + 0.137*lift) * halfLens;
         float2 prism = le.xy * halfLens * (0.39 + 0.93*lift)
-            * (0.42 + curve*0.58) * (0.75+depthDial*1.06) * lturn;
-        q -= (prism+faceRay)*liq*shown;
+            * (0.42 + curve*0.58) * (0.75+depthDial*1.06);
+        q -= (prism*lturn+faceRay)*liq*shown;
+        raySlope = prism * lensBend.y * lensMask;
         delta += le.xy*lturn*(0.85+0.92*lift)*lensMask;
     }
 
@@ -223,33 +232,41 @@ half4 main(float2 p) {
     float bow = max(0.0, 1.0 - pos.x * pos.x);
     // Round the inward normals as well. If the bevel is wider than
     // the physical corner radius, the exact SDF has a hard medial seam.
-    float2 rimNormal = be.xy;
-    if (expanded > 0.001) {
-        float2 gap = h - abs(p - mid);
+    float corner = max(expanded, 1.0 - smoothstep(0.75*width, width, r));
+    if (corner > 0.001) {
+        float2 gap = h - abs(q - mid);
         float soft = max(2.5*dp, min(small * 0.67, 37.0*dp));
         float sideShare = smoothstep(-soft, soft, gap.y-gap.x);
-        float2 vectorN = float2(sideShare,1.0-sideShare)*sign(p-mid);
+        // Fade each component through zero if the bevel reaches an axis.
+        float2 vectorN = float2(sideShare, 1.0-sideShare)
+            * clamp((q-mid)/soft, float2(-1.0), float2(1.0));
         // Extend the gradient over the rounded corner's medial line.
         // The true SDF still controls coverage at the silhouette.
-        float blendN = expanded*smoothstep(0.0,max(dp,0.74*r),-be.z);
+        float blendN = smoothstep(0.0, max(0.5, 0.74*r), -be.z);
         float bridge = max(0.0,soft-abs(gap.x-gap.y));
         float smoothDepth = min(gap.x,gap.y)-0.25*bridge*bridge/soft;
-        be.z=mix(be.z,-max(smoothDepth,0.0),blendN);
-        rimNormal = mix(rimNormal,vectorN,blendN);
-        rimNormal *= inversesqrt(max(0.0001, dot(rimNormal,rimNormal)));
+        be.z = mix(be.z, -max(smoothDepth,0.0), expanded*blendN);
+        be.xy = mix(be.xy, vectorN, corner*blendN);
+        be.xy *= inversesqrt(max(0.0001, dot(be.xy,be.xy)));
     }
+    float2 rimNormal = be.xy;
     float rimY = rimNormal.y * rimNormal.y;
     float swell = sin(3.1415926 * travel);
     float pane = (28.0 + 17.0 * curve + 10.0 * swell) * dp;
     float shoulder = min(small * 0.88, pane * (0.69 + 0.31 * rimY * bow));
     width = mix(width, shoulder, opened);
     width *= 1.0 + 0.12 * pinch + (dock + mini * (1.0 - expanded)) * (0.11 * bow - 0.025);
-    float turn = bendAt(be.z, width) * (lensMask > 0.001 ? inner*axisPass : 1.0);
-    // The steep outer wall occupies less of the face on round buttons.
-    // Round off the grazing ray at the resolution of a display pixel.
-    float wall = sat(1.0 + be.z/max(width,0.5));
-    float rollOff = smoothstep(0.48,1.0,wall);
-    turn = mix(turn, 0.56*turn+0.40*rollOff*rollOff, radial);
+    float2 bend = bendAt(be.z, width) * (lensMask > 0.001 ? inner*axisPass : 1.0);
+    // Round buttons add a squared smoothstep on the outer 52% of the
+    // bevel. Include its slope so the filter stays off the clear centre.
+    if (radial > 0.0) {
+        float wallWidth = 0.52 * max(width, 0.5);
+        float tWall = sat(1.0 + be.z / wallWidth);
+        float rollOff = tWall * tWall * (3.0 - 2.0 * tWall);
+        float dRoll = 6.0 * tWall * (1.0 - tWall) / wallWidth;
+        bend = mix(bend, 0.56*bend + 0.40*rollOff*float2(rollOff, 2.0*dRoll), radial);
+    }
+    float turn = bend.x;
     // Optical thickness relative to the diameter. The outer rays pass
     // the axis and pick up the opposite side of narrow playback controls.
     float shift = min(small * (0.88 + 1.09 * curve), width * (1.68 + 1.52 * curve));
@@ -284,12 +301,24 @@ half4 main(float2 p) {
         + lean * dp * (2.0 + 3.5 * turn)) * liq;
     delta += normal * turn * (0.85 + 0.44 * motion + 0.43 * opened);
 
-    // A low-quality frame still refracts with one texture sample.
-    // All input and output colours are premultiplied.
+    // A pixel steps one texel forward, then back by the change in ray
+    // displacement. Only filter where that reversed step spans > 1 texel.
+    raySlope += (normal * shift + lean * (3.5 * dp)) * bend.y;
+    raySlope *= liq;
+    float slopePx = length(raySlope);
+    float minify = smoothstep(2.0, 3.5, slopePx);
+    // Cap the outer taps at three texels even on very narrow bevels.
+    float2 footprint = raySlope * (clamp(slopePx - 1.0, 0.0, 9.0) / max(slopePx, 1.0));
     float2 lo = float2(0.5);
     float2 hi = max(lo, size - 0.5);
     q = clamp(q, lo, hi);
-    float4 texel = float4(content.eval(q));
+    // Low quality uses a symmetric pair only on the steep wall. Average
+    // premultiplied colours before dividing by alpha.
+    float2 pair = quality <= 0.5 ? footprint * (0.25 * minify) : float2(0.0);
+    float4 texel = float4(content.eval(clamp(q - pair, lo, hi)));
+    if (quality <= 0.5 && minify > 0.0) {
+        texel = 0.5 * (texel + float4(content.eval(clamp(q + pair, lo, hi))));
+    }
     // Most of a taller player is a slightly magnified clear face. Skip all
     // caustics and dispersion here, leaving the rim in the full path below.
     float clearFace = expanded * smoothstep(0.0, 0.65, wet) * smoothstep(100.0, 218.0, 2.0 * h.y / dp);
@@ -306,17 +335,21 @@ half4 main(float2 p) {
     float3 rgb = texel.rgb / max(alpha, 0.0001);
     float3 strongest = lturn * lensMask > turn ? le : be;
     float grazing = max(lturn * lensMask, turn);
-    // Keep RGB dispersion separate from the oblique footprint. Two taps
-    // shared by filtering and dispersion suppress sparkle on tiny type.
+    // Reuse the two dispersion taps as the outer thirds of the footprint.
+    // Share their colours across channels where a single ray would alias.
     float2 fringe = delta * liq * dp *
         (0.60 + sat(splitting)*(1.9+2.8*opening+1.30*lift+1.10*opened));
-    if (quality > 0.5 && dot(fringe, fringe) > 0.025) {
+    fringe = mix(fringe, footprint / 3.0, minify);
+    float fringeSq = dot(fringe, fringe);
+    if (quality > 0.5 && fringeSq > 0.025) {
         float4 red = float4(content.eval(clamp(q - fringe, lo, hi)));
         float4 blue = float4(content.eval(clamp(q + fringe, lo, hi)));
         float3 inside = mix(rgb,red.rgb/max(red.a,0.0001),sat(red.a*4.0));
         float3 outsideRGB = mix(rgb,blue.rgb/max(blue.a,0.0001),sat(blue.a*4.0));
-        float3 filtered = 0.48*rgb + 0.26*(inside+outsideRGB);
-        rgb = mix(filtered, float3(inside.r,rgb.g,outsideRGB.b),sat(splitting*1.78));
+        float3 filtered = mix(rgb, 0.5*(inside+outsideRGB), mix(0.52, 2.0/3.0, minify));
+        float split = sat(splitting*1.78) * (1.0 - 0.80*minify);
+        float3 dispersed = mix(filtered, float3(inside.r,rgb.g,outsideRGB.b),split);
+        rgb = mix(rgb, dispersed, smoothstep(0.025, 0.10, fringeSq));
     }
     // Fresnel reflection samples the actual environment on the other
     // side of the silhouette, trading energy with the transmitted ray.
