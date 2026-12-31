@@ -1,0 +1,5 @@
+void main() {
+    vec2 _p = vec2(gl_FragCoord.x, _u_flip_y > 0.5 ? (_u_viewport.y - gl_FragCoord.y) : gl_FragCoord.y) + _u_coord_offset;
+    _agsl_frag_coord = _p;
+    _agsl_out = _agsl_main(_p);
+}

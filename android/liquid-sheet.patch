@@ -1,0 +1,240 @@
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
+index 688911c..91e3307 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/MainActivity.kt
+@@ -836,8 +836,9 @@ class MainActivity : ComponentActivity() {
+                     derivedStateOf { playerBottomSheetState.progress >= 0.6f }
+                 }
+                 // get a fresh backdrop just before the capsule starts coming back at sixty percent
+-                val chromeCapturePaused = remember(playerBottomSheetState) {
+-                    derivedStateOf { playerBottomSheetState.progress >= 0.65f }
++                val followSheet = com.mochyy.mochymusic.ui.component.rememberLiquidSheet()
++                val chromeCapturePaused = remember(playerBottomSheetState, followSheet) {
++                    derivedStateOf { playerBottomSheetState.progress >= (if (followSheet) 0.999f else 0.65f) }
+                 }
+                 val sharedBarRow = wideBar != null
+                 val playerAwareWindowInsets = remember(
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt
+index b5ef54a..7fe7034 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/BottomSheet.kt
+@@ -143,6 +143,15 @@ private val PillCornerRadius = 20.dp
+ internal fun sheetPillCorner(progress: Float): Dp =
+     androidx.compose.ui.unit.lerp(PillCornerRadius.rounded(), 0.dp, progress.coerceIn(0f, 1f))
+ 
++// Round the lifted shoulder, then ease into the edges of the full window.
++internal fun liquidSheetCorner(progress: Float, start: Dp): Dp {
++    val p = progress.coerceIn(0f, 1f)
++    val up = (p / 0.19f).coerceIn(0f, 1f)
++    val down = ((p - 0.46f) / 0.54f).coerceIn(0f, 1f)
++    val lifted = androidx.compose.ui.unit.lerp(start, 38.dp, up * up * (3f - 2f * up))
++    return androidx.compose.ui.unit.lerp(lifted, 0.dp, down * down * (3f - 2f * down))
++}
++
+ private val PillShape by squarable { RoundedCornerShape(PillCornerRadius) }
+ 
+ private val PillTiltSpring by curved(MotionGroup.TAPS) {
+@@ -250,6 +259,7 @@ fun BottomSheet(
+     contentFadesInPieces: Boolean = false,
+     // what travels from the mini player to the open one, over both and outside the content's fade, pill transition only
+     travellingContent: @Composable (BoxScope.() -> Unit)? = null,
++    liquidSheet: Boolean = false,
+     content: @Composable BoxScope.() -> Unit,
+ ) {
+     val density = LocalDensity.current
+@@ -434,7 +444,8 @@ fun BottomSheet(
+                                 left = androidx.compose.ui.unit.lerp(pillFrame.start, 0.dp, p).toPx(),
+                                 right = androidx.compose.ui.unit.lerp(pillFrame.end, 0.dp, p).toPx(),
+                                 visibleHeight = androidx.compose.ui.unit.lerp(currentPillFrame.height, state.expandedBound, p).toPx(),
+-                                cr = androidx.compose.ui.unit.lerp(pillCorner, 0.dp, p).toPx(),
++                                cr = if (liquidSheet) liquidSheetCorner(p, currentPillFrame.height / 2).toPx()
++                                else androidx.compose.ui.unit.lerp(pillCorner, 0.dp, p).toPx(),
+                             )
+                             clip = true
+                             placeSheet(state, pillPress, currentPillFrame.height)
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
+index 0c3a2d4..64b9341 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/component/FrostedGlass.kt
+@@ -83,6 +83,7 @@ fun FrostedChromeGlass(
+     obscured: (() -> Boolean)? = null,
+     // the corner in px for a look's glass on a shape that isn't a bar any more, below 0 for round ends
+     corner: (() -> Float)? = null,
++    sheetProgress: (() -> Float)? = null,
+ ) {
+     if (LookTheme.noBlur) {
+         Box(modifier = modifier.fillMaxSize().background(LookTheme.cardFill(Color.Black)))
+@@ -93,7 +94,7 @@ fun FrostedChromeGlass(
+     if (moduleGlass != null) {
+         if (moduleGlass.isNative && moduleGlass.shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+             if (state.hasBackdropContent) {
+-                ModuleChromeGlass(state, moduleGlass, pureBlack, accentWash, surface, modifier, pill, obscured, corner = corner)
++                ModuleChromeGlass(state, moduleGlass, pureBlack, accentWash, surface, modifier, pill, obscured, corner = corner, morph = sheetProgress)
+                 return
+             }
+         } else {
+@@ -167,6 +168,16 @@ internal fun rememberChromeModuleGlass(): com.mochyy.mochymusic.modules.skin.Act
+     return glass.takeIf { liveSupported || it.fallback != null }
+ }
+ 
++// Only a matching native player and module can keep the captured page behind the sheet.
++@Composable
++internal fun rememberLiquidSheet(): Boolean {
++    val glass = rememberChromeModuleGlass() ?: return false
++    val style = com.mochyy.mochymusic.modules.skin.ActiveSkin.style ?: return false
++    return Build.VERSION.SDK_INT >= 33 && glass.isNative && glass.shader != null &&
++        glass.moduleId == "liquid_glass" && style.skin.moduleId == glass.moduleId &&
++        style.player.morphs && (glass.uniforms["sheetBend"] ?: 0f) > 0f
++}
++
+ /** the bars that share the chrome glass; [kind] is the number a look's glass shader gets for each */
+ enum class ChromeSurface(val kind: Float) { NavBar(0f), MiniPlayer(1f), WideBar(2f), Button(3f), Popup(4f), Tabs(5f) }
+ 
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/BottomSheetPlayer.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/BottomSheetPlayer.kt
+index 688adde..38083cb 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/BottomSheetPlayer.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/BottomSheetPlayer.kt
+@@ -748,8 +748,12 @@ private fun PlayerSheet(
+         val progressProvider = remember(state) { { state.progress.coerceIn(0f, 1f) } }
+         // a module can ask for the mini player to turn into its player piece by piece
+         val moduleMorphs = playerStyle == PlayerStyle.MODULE && com.mochyy.mochymusic.modules.skin.ActiveSkin.style?.player?.morphs == true
+-        val miniMorph = remember(moduleMorphs, progressProvider) {
+-            if (moduleMorphs) com.mochyy.mochymusic.ui.player.styles.PlayerMorph(progressProvider) else null
++        val allowGlass = com.mochyy.mochymusic.ui.component.rememberLiquidSheet()
++        val liquidSheet = allowGlass && moduleMorphs && !landscapeFlagship
++        val miniMorph = remember(moduleMorphs, progressProvider, liquidSheet) {
++            if (moduleMorphs) com.mochyy.mochymusic.ui.player.styles.PlayerMorph(progressProvider).also {
++                it.liquidSheet = liquidSheet
++            } else null
+         }
+         // the flagship's play and skips travel out of the mini player; on its side it lays itself out too late for them to have somewhere to go
+         val buttonFlight = remember(isFlagship, landscapeFlagship, progressProvider) {
+@@ -999,6 +1003,7 @@ private fun PlayerSheet(
+ 
+             isExpandable = !studioEngaged,
+             isPillTransition = true,
++            liquidSheet = liquidSheet,
+             expandedSwipe = swipe,
+             collapsedSwipe = miniSwipe,
+             // the full video mode closes, opens its pane and scrolls by itself; the sheet read its swipes upright and fought its lists for them
+@@ -1099,8 +1104,9 @@ private fun PlayerSheet(
+                             }
+                         }
+                         // the full video mode is turned sideways with its own pull to close, so a sideways swipe on it mustn't close the player and the bedside closes itself
+-                        .pointerInput(styleOpen, playerStyle) {
+-                            if (!styleOpen || playerStyle == PlayerStyle.VIDEO || playerStyle.isBedside) return@pointerInput
++                        // The parent handles held drags in both directions. Do not start a second close spring.
++                        .pointerInput(styleOpen, playerStyle, liquidSheet) {
++                            if (!styleOpen || liquidSheet || playerStyle == PlayerStyle.VIDEO || playerStyle.isBedside) return@pointerInput
+                             val closePx = 8.dp.toPx()
+                             var pulled = 0f
+                             var closing = false
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
+index d384a33..211d131 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/MorphingCover.kt
+@@ -843,7 +843,9 @@ fun MorphingCover(
+         modifier = modifier.glassRoot(glassState, isActive = { captureVisible.value })
+     ) {
+ 
++        val liquidSheet = morph?.liquidSheet == true
+         SheetPillGlass(
++            liquidSheet = liquidSheet,
+             progressProvider = progressProvider,
+             endpointsPx = endpointsPx,
+             pureBlack = pureBlack,
+@@ -888,7 +890,17 @@ fun MorphingCover(
+         }
+         val backdropRectScratch = remember { FloatArray(4) }
+ 
+-        SheetBackdrop(
++        // Avoid compositing an opaque coloured sheet over the live capture during travel.
++        // A black backing closes just before the glass is released at the fully open end.
++        if (liquidSheet) {
++            val backing by remember(progressProvider) { derivedStateOf { progressProvider() > 0.80f } }
++            if (backing) Box(
++                Modifier.fillMaxSize().graphicsLayer {
++                    val t = ((progressProvider() - 0.80f) / 0.17f).coerceIn(0f, 1f)
++                    alpha = t * t * (3f - 2f * t)
++                }.background(Color.Black)
++            )
++        } else SheetBackdrop(
+             progressProvider = progressProvider,
+             endpointsPx = endpointsPx,
+             trackInfo = trackInfo,
+@@ -2307,6 +2319,7 @@ private fun Modifier.sheetShapeLayout(
+ 
+ @Composable
+ private fun SheetPillGlass(
++    liquidSheet: Boolean,
+     progressProvider: () -> Float,
+     endpointsPx: MorphEndpointsPx,
+     pureBlack: Boolean,
+@@ -2324,9 +2337,10 @@ private fun SheetPillGlass(
+     val covered = remember { derivedStateOf { currentProgress() >= BackdropSolidAt } }
+     // a look's glass draws a rim along its edge, so it has to be the sheet's own size all the way or the rim cuts across it
+     val lookGlass = com.mochyy.mochymusic.ui.component.rememberChromeModuleGlass() != null
+-    val surfaceExtent = remember(fixedFrost, lookGlass) {
++    val surfaceExtent = remember(fixedFrost, lookGlass, liquidSheet) {
+         derivedStateOf {
+             when {
++                liquidSheet -> currentProgress().coerceIn(0f, 1f)
+                 fixedFrost -> BackdropSolidAt
+                 lookGlass -> currentProgress().coerceIn(0f, PillGlassUnmountAbove)
+                 currentProgress() > 0.001f -> PillGlassUnmountAbove
+@@ -2335,7 +2349,7 @@ private fun SheetPillGlass(
+         }
+     }
+     val mountedHolder = remember { booleanArrayOf(true) }
+-    val mounted by remember(merged, fixedFrost) {
++    val mounted by remember(merged, fixedFrost, liquidSheet) {
+         derivedStateOf {
+             if (currentIsDismissed()) {
+                 mountedHolder[0] = false
+@@ -2345,6 +2359,7 @@ private fun SheetPillGlass(
+             val progress = currentProgress()
+             val next = when {
+                 merged && progress <= 0f -> false
++                liquidSheet -> progress < 0.995f
+                 progress < PillGlassMountBelow -> true
+                 progress > PillGlassUnmountAbove -> false
+                 else -> mountedHolder[0]
+@@ -2372,10 +2387,15 @@ private fun SheetPillGlass(
+             modifier = Modifier.fillMaxSize(),
+             surface = com.mochyy.mochymusic.ui.component.ChromeSurface.MiniPlayer,
+             obscured = if (fixedFrost) remember(covered) { { covered.value } } else null,
+-            corner = if (!lookGlass) null else remember(density) {
++            sheetProgress = if (liquidSheet) progressProvider else null,
++            corner = if (!lookGlass) null else remember(density, liquidSheet, pillFrame.height) {
+                 {
+                     val p = currentProgress()
+-                    if (p <= 0f) -1f else with(density) { com.mochyy.mochymusic.ui.component.sheetPillCorner(p).toPx() }
++                    when {
++                        liquidSheet -> with(density) { com.mochyy.mochymusic.ui.component.liquidSheetCorner(p, pillFrame.height / 2).toPx() }
++                        p <= 0f -> -1f
++                        else -> with(density) { com.mochyy.mochymusic.ui.component.sheetPillCorner(p).toPx() }
++                    }
+                 }
+             },
+         )
+diff --git a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/styles/PlayerMorph.kt b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/styles/PlayerMorph.kt
+index 82be487..cd59a34 100644
+--- a/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/styles/PlayerMorph.kt
++++ b/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/styles/PlayerMorph.kt
+@@ -60,7 +60,15 @@ class PlayerMorph(val progress: () -> Float) {
+     internal var mini: LayoutCoordinates? = null
+ 
+     /** how much of the open player's own background is in */
+-    fun ground(): Float = sheetBackdropAlpha(progress().coerceIn(0f, 1f))
++    internal var liquidSheet = false
++
++    fun ground(): Float {
++        val p = progress().coerceIn(0f, 1f)
++        if (!liquidSheet) return sheetBackdropAlpha(p)
++        val wash = p * p * (3f - 2f * p)
++        val end = ((p - 0.59f) / 0.41f).coerceIn(0f, 1f)
++        return mix(0.24f * wash, 1f, end * end * (3f - 2f * end))
++    }
+ 
+     /** the mini player's own copy of a part goes the moment the travelling one covers it */
+     fun takes(key: String): Boolean = progress() > MorphFrom && from[key] != null && flights[key]?.placed == true

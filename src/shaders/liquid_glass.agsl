@@ -1,0 +1,434 @@
+// Liquid glass / Mochy. Pixel coordinates include the capture margin.
+// One ray crosses the moving lens and then the curved base before sampling.
+// The text mask is supplied independently as kind 5.
+uniform shader content;
+uniform float2 size;
+uniform float margin;
+uniform float radius;
+uniform float density;
+uniform float quality;
+uniform float kind;
+layout(color) uniform half4 chrome;
+layout(color) uniform half4 accent;
+uniform float4 pill;
+uniform float pillShown;
+uniform float pillLift;
+uniform float2 tabRow;
+uniform float press;
+uniform float2 pull;
+uniform float morph;
+
+uniform float liquidness;
+uniform float tintOpacity;
+uniform float splitting;
+uniform float glints;
+uniform float curvature;
+uniform float sheetBend;
+uniform float edgeDepth;
+
+float sat(float x) { return clamp(x, 0.0, 1.0); }
+float lum(float3 v) { return dot(v, float3(0.2126, 0.7152, 0.0722)); }
+
+// xy = outward normal, z = signed pixel distance. Handle the flat sections
+// explicitly, including the centre of a circle, where the gradient vanishes.
+float3 surfaceAt(float2 p, float2 h, float r) {
+    float2 f = abs(p) - h + r;
+    float2 v = max(f, float2(0.0));
+    float k = length(v);
+    float2 n = k > 0.0001 ? v / max(k, 0.0001) :
+        (f.x > f.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    n *= float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+    return float3(n, k + min(max(f.x, f.y), 0.0) - r);
+}
+
+// Tangent of the refracted deflection (air to n = 1.49).
+// The incident sine eases to zero on the flat face. Limit grazing angles
+// so the last subpixel does not flicker during a slow drag.
+float bendAt(float dist, float width) {
+    float u = sat(1.0 + dist / max(width, 0.5));
+    // Flatten the last few percent of the shoulder. This bounds
+    // the sampling footprint where a moving curved edge is thinnest.
+    float tail = sat((u - 0.72) / 0.28);
+    u += 0.28 * tail * tail * (1.0 - tail);
+    float si = 0.983 * u * u * (1.0 + (0.62 + 0.75 * sat(curvature)) * (1.0 - u));
+    float ci = sqrt(max(1.0 - si * si, 0.0));
+    float st = 0.67114 * si;
+    float ct = sqrt(1.0 - st * st);
+    return (si * ct - ci * st) / max(ci * ct + si * st, 0.001);
+}
+
+// The same geometry is used on the picture and on the separate tab layer.
+float4 capsule(float2 h, float dp, float lift) {
+    float2 mid = size * 0.5;
+    float2 halfSlot = 0.5 * (pill.zw - pill.xy);
+    float elong = tabRow.y > 1.0 ? sat(2.0 * halfSlot.x /
+        max(tabRow.y - 4.0 * dp, 1.0) - 1.0) : 0.0;
+    // Use the original lift, trailing-edge stretch and squash.
+    float over = mix(-4.0, 4.7, lift) * dp;
+    float2 cap = halfSlot + dp * float2(5.8 + 10.75 * lift, 4.0 + 8.1 * lift - 5.0 * elong);
+    cap = max(min(cap, h + over), float2(1.0));
+    float room = max(h.x + over - cap.x, 0.0);
+    float x = clamp((pill.x + pill.z) * 0.5, mid.x - room, mid.x + room);
+    return float4(x, (pill.y + pill.w) * 0.5, cap);
+}
+
+half4 tabArt(float2 p, float4 lens, float3 edge, float lift, float shown, float dp) {
+    half4 plain = content.eval(p);
+    if (edge.z >= 0.6 * dp || shown < 0.001 || lift < 0.001) return plain;
+    float amount = lift * sat(liquidness);
+    // A continuous moving lens, even as the centre crosses a slot boundary.
+    // Lock the baselines and let the pictogram grow and bend independently.
+    float typeZone = smoothstep(0.53,0.70,p.y / max(1.0, size.y));
+    float2 axis = p-lens.xy;
+    float2 refPoint = lens.xy;
+    if (tabRow.y > 1.0) {
+        float slot = (p.x-tabRow.x)/tabRow.y;
+        float nearSlot = floor(slot);
+        float base = nearSlot+smoothstep(0.37,0.63,slot-nearSlot);
+        refPoint = mix(lens.xy,float2(tabRow.x+tabRow.y*base,size.y*0.50),0.47+0.38*typeZone);
+    }
+    float l = sat(curvature);
+    float2 q = p - (p-refPoint) * ((0.10+0.102*l)*(1.0-0.63*typeZone)*amount);
+    float turn = bendAt(edge.z,min((10.0+5.4*l)*dp,0.72*min(lens.z,lens.w)));
+
+    float2 tilt = axis / max(float2(1.0),lens.zw);
+    q -= (edge.xy * turn * (3.2 + 6.4*l + 2.3*sat(edgeDepth))
+        + tilt * (1.5 * turn * (1.0-turn))) * (dp * amount * (1.0 - 0.78 * typeZone));
+    float2 hi = max(size - 0.5, float2(0.5));
+    q = clamp(q, float2(0.5), hi);
+    float4 seen = float4(content.eval(q));
+    float w = (1.0 - smoothstep(-1.18 * dp, 0.24 * dp, edge.z)) * shown;
+    float3 channels = float3(seen.a);
+    float spread = turn * 2.05 * dp * sat(splitting) * amount * (1.0 - 0.88 * typeZone);
+    if (quality > 0.5 && spread > 0.18) {
+        channels.r = float(content.eval(clamp(q - edge.xy * spread, float2(0.5), hi)).a);
+        channels.b = float(content.eval(clamp(q + edge.xy * spread, float2(0.5), hi)).a);
+    }
+    float3 tint = float3(accent.rgb) * mix(channels, float3(seen.a), 0.57);
+    float a = max(seen.a, max(tint.r, max(tint.g, tint.b)));
+    float4 ink = mix(seen, float4(tint, a), smoothstep(0.0, 0.34, lift));
+    return half4(mix(float4(plain),ink,w));
+}
+
+// Analytic reflections of two broad lights and the focused strip just
+// inside the rim. Independent of page luminance so OLED black stays black.
+float pulseBand(float x) { return 1.0 / (1.0 + x * x); }
+float3 polish(float3 rgb, float3 e, float2 local, float2 lean, float dp,
+              float turn, float gain, float raised) {
+    float z = max(-e.z, 0.0) / dp;
+    if (z > 13.0) return rgb;
+    float2 key = float2(-0.56, -0.83) + lean * 0.61 - local * 0.32;
+    key *= inversesqrt(max(0.001, dot(key, key)));
+    float facing = dot(e.xy, key);
+    float f2 = facing * facing;
+    float lit = f2 * f2 * (0.24 + 0.76 * f2 * f2) * (facing > 0.0 ? 1.0 : 0.81);
+    float pin = 1.0 - smoothstep(0.03, 0.58 + 0.09 * raised, abs(z - 0.43));
+    float fade = 1.0 - smoothstep(0.0, 4.8 + 3.8 * raised, z);
+    float dark = pulseBand((z - 1.12) * 2.35);
+    float caustic = pulseBand((z - 1.9 - 1.35 * lit - raised) * 1.24);
+    float shimmer = pin * (0.075 + 0.28 * f2 + 0.57 * lit)
+                  + fade * fade * (0.03 + 0.31 * lit) + 0.04 * turn * turn;
+    float3 light = mix(float3(0.83, 0.93, 1.0), float3(1.0, 0.988, 0.974), sat(0.5 + 0.5 * facing));
+    float3 c = rgb * (1.0 - 0.50 * dark * min(1.0,gain));
+    float wave = (0.5 + 0.5 * dot(e.xy,float2(-0.87,0.49)));
+    float3 second = mix(float3(0.70,0.83,1.0),float3(1.0,0.96,0.90),wave);
+    float band = (0.04 + 0.15 * lit + 0.048 * wave) * (1.0 + raised) * caustic;
+    c += second * (1.0 - c) * gain * band * (1.0 - smoothstep(7.0,13.0,z));
+    return mix(c,light,sat(shimmer * gain));
+}
+
+half4 main(float2 p) {
+    float dp = max(density, 0.5);
+    float aa = max(0.62, 0.27 * dp);
+    float2 mid = size * 0.5;
+    float2 h = max(mid - margin, float2(1.0));
+    float small = min(h.x, h.y);
+    float r = clamp(radius, 0.0, small);
+    float liq = sat(liquidness);
+    float curve = sat(curvature);
+    float depthDial = sat(edgeDepth);
+    float held = sat(press);
+    // Standard Mochy grows the measured mini but only supplies morph on
+    // popups. The companion player passes normalized sheet travel as well.
+    float mini = 1.0 - step(0.48, abs(kind - 1.0));
+    float dock = 1.0 - step(0.5, kind);
+    float expanded = smoothstep(49.0, 121.0, 2.0 * h.y / dp) * mini;
+    float slide = sat(morph) * mini;
+    // The measured height is live on stock Mochy. Keep the response
+    // continuous from a 48 dp bar through the whole exposed interval.
+    float travel = mix(sat((2.0*h.y/dp - 48.0)/778.0)*mini,slide,smoothstep(0.0,0.032,slide));
+    float wet = sat(sheetBend);
+    float opened = wet * expanded;
+    float folded = dock * (1.0 - smoothstep(1.04, 5.68, h.x / h.y));
+    float pinch = 4.0 * folded * (1.0 - folded) * wet;
+    float opening = sat(morph) * (1.0 - mini);
+    float shown = (pill.z > pill.x + 1.0 && pill.w > pill.y + 1.0) ? sat(pillShown) : 0.0;
+    float lift = sat(pillLift);
+    float4 lens = float4(mid, float2(1.0));
+    float3 le = float3(0.0, 1.0, 5000.0);
+    if (shown > 0.001) {
+        lens = capsule(h, dp, lift);
+        le = surfaceAt(p - lens.xy, lens.zw, min(lens.z, lens.w));
+    }
+    if (kind > 4.5) return tabArt(p, lens, le, lift, shown, dp);
+
+    float3 shell = surfaceAt(p - mid, h, r);
+    float baseMask = 1.0 - smoothstep(-aa, aa, shell.z);
+    float lensMask = shown * (1.0 - smoothstep(-aa, aa, le.z));
+    float coverage = max(baseMask, lensMask);
+    if (coverage < 0.001) return half4(0.0);
+
+    float menu = smoothstep(3.0, 4.0, kind);
+    float button = step(2.5, kind) * (1.0 - menu);
+    float motion = max(max(held, opening), max(pinch * 0.75, opened * (0.45 + 0.55 * sin(3.1415926 * travel))));
+    float2 lean = clamp(pull / (34.0 * dp), float2(-1.0), float2(1.0));
+    lean /= max(1.0, length(lean));
+    float2 pos = (p - mid) / h;
+    // Tilt the illumination together with the rising rim. Reversing a
+    // drag retraces exactly the same optical surface, with no idle timer.
+    lean += float2(0.42 * pinch + opened * (travel - 0.49),
+        opened * (0.27 - travel * 0.77) - 0.15 * pinch);
+    float2 q = p;
+    float2 delta = float2(0.0);
+    float lturn = 0.0;
+
+    // Trace the lifted tab first. The centre magnifies a small area and
+    // the lip folds the page back into the moving edge, even when at rest.
+    if (lensMask > 0.001) {
+        float halfLens = min(lens.z,lens.w);
+        float lw = min(halfLens * (0.58 + 0.22*curve), (9.0 + 4.0 * curve + 6.2 * lift) * dp);
+        lturn = bendAt(le.z,lw);
+        float2 axis = (p-lens.xy)/lens.zw;
+        // The light through the raised rim crosses the optical axis. Let
+        // the centre magnify in the direction in which the tab has stretched.
+        float2 faceRay = axis * (0.042 + 0.137*lift) * halfLens;
+        float2 prism = le.xy * halfLens * (0.39 + 0.93*lift)
+            * (0.42 + curve*0.58) * (0.75+depthDial*1.06) * lturn;
+        q -= (prism+faceRay)*liq*shown;
+        delta += le.xy*lturn*(0.85+0.92*lift)*lensMask;
+    }
+
+    // Trace the lens sample through the bar underneath. Small buttons have
+    // rounded faces, broad panels have a flat reading area in the middle.
+    float3 be = shell;
+    if (lensMask > 0.001) be = surfaceAt(q - mid, h, r);
+    float inner = 1.0 - smoothstep(-aa, aa, be.z);
+    float width = min(small * (0.40 + 0.32 * curve), (10.5 + 8.8 * curve + 5.5 * menu) * dp);
+    float radial = button * smoothstep(0.60,0.98,r/small) * smoothstep(0.60,0.98,small/max(h.x,h.y));
+    width = mix(width,small*(0.25 + 0.30*curve),radial);
+    float axisPass = 1.0 - lensMask*(0.55+0.45*lift);
+    width = mix(width, min(small * 0.90, 61.0 * dp), opening);
+    // Keep broad panes almost flat at the centre. The upper and lower
+    // shoulders bow across their full length, including round corners.
+    float bow = max(0.0, 1.0 - pos.x * pos.x);
+    // Round the inward normals as well. If the bevel is wider than
+    // the physical corner radius, the exact SDF has a hard medial seam.
+    float2 rimNormal = be.xy;
+    if (expanded > 0.001) {
+        float2 gap = h - abs(p - mid);
+        float soft = max(2.5*dp, min(small * 0.67, 37.0*dp));
+        float sideShare = smoothstep(-soft, soft, gap.y-gap.x);
+        float2 vectorN = float2(sideShare,1.0-sideShare)*sign(p-mid);
+        // Extend the gradient over the rounded corner's medial line.
+        // The true SDF still controls coverage at the silhouette.
+        float blendN = expanded*smoothstep(0.0,max(dp,0.74*r),-be.z);
+        float bridge = max(0.0,soft-abs(gap.x-gap.y));
+        float smoothDepth = min(gap.x,gap.y)-0.25*bridge*bridge/soft;
+        be.z=mix(be.z,-max(smoothDepth,0.0),blendN);
+        rimNormal = mix(rimNormal,vectorN,blendN);
+        rimNormal *= inversesqrt(max(0.0001, dot(rimNormal,rimNormal)));
+    }
+    float rimY = rimNormal.y * rimNormal.y;
+    float swell = sin(3.1415926 * travel);
+    float pane = (28.0 + 17.0 * curve + 10.0 * swell) * dp;
+    float shoulder = min(small * 0.88, pane * (0.69 + 0.31 * rimY * bow));
+    width = mix(width, shoulder, opened);
+    width *= 1.0 + 0.12 * pinch + (dock + mini * (1.0 - expanded)) * (0.11 * bow - 0.025);
+    float turn = bendAt(be.z, width) * (lensMask > 0.001 ? inner*axisPass : 1.0);
+    // The steep outer wall occupies less of the face on round buttons.
+    // Round off the grazing ray at the resolution of a display pixel.
+    float wall = sat(1.0 + be.z/max(width,0.5));
+    float rollOff = smoothstep(0.48,1.0,wall);
+    turn = mix(turn, 0.56*turn+0.40*rollOff*rollOff, radial);
+    // Optical thickness relative to the diameter. The outer rays pass
+    // the axis and pick up the opposite side of narrow playback controls.
+    float shift = min(small * (0.88 + 1.09 * curve), width * (1.68 + 1.52 * curve));
+    float edgePower = 0.84 + 0.26 * bow;
+    shift *= mix(1.0, edgePower, (dock + mini) * rimY);
+    shift *= 1.0 + 0.13 * motion + 0.08 * folded;
+    shift = mix(shift, min(1.54 * small, width * (1.14 + 0.55 * curve + 0.31 * swell)), opened);
+    shift = mix(shift, small * (0.90+1.06*curve+0.13*held),radial);
+    shift *= 0.58+0.60*depthDial;
+    float2 normal = rimNormal;
+    float roll = (0.22 + 0.21 * opened + 0.075 * pinch) * (dock + mini);
+    normal.x += roll * pos.x * rimY * (1.0 - 0.6 * abs(pos.x));
+    normal.y += roll * pos.y * rimNormal.x * rimNormal.x;
+    normal *= inversesqrt(max(0.001, dot(normal, normal)));
+    float face = button * min(small, 48.0 * dp) * (0.053 + 0.088 * curve + 0.071*held);
+    float sphere = 1.0 - sat(dot(pos,pos));
+    face *= 1.0 + 0.28 * sphere * radial;
+    float2 curvedFace = pos * dp * (0.54 + 1.95 * curve) * (1.0 - button) * (1.0 - menu);
+    // Gradual widening tangential to the rim bends vertical cover edges,
+    // instead of cutting a straight horizontal stripe out of the page.
+    float lip = smoothstep(-width, 0.0, be.z);
+    float2 drift = float2(pos.x * rimY, pos.y * rimNormal.x * rimNormal.x);
+    float along = lip * (1.50-0.60*lip);
+    float tangential = (dock + mini) * (0.63*along + 0.24*lip)
+        * (0.40 + 0.28*opened) * width * curve * axisPass;
+    // A long vertical boundary bends continuously all the way to the
+    // opposite end of the bar. No perpendicular streak down a straight side.
+    curvedFace.x += (dock + mini) * pos.x * (0.11+0.12*curve) *
+        (1.0-0.81*pos.y*pos.y) * min(small,40.0*dp) * axisPass;
+    curvedFace += opened * pos * dp * (2.0 + 4.0 * swell);
+    q -= (normal * turn * shift + pos * face + curvedFace + drift * tangential
+        + lean * dp * (2.0 + 3.5 * turn)) * liq;
+    delta += normal * turn * (0.85 + 0.44 * motion + 0.43 * opened);
+
+    // A low-quality frame still refracts with one texture sample.
+    // All input and output colours are premultiplied.
+    float2 lo = float2(0.5);
+    float2 hi = max(lo, size - 0.5);
+    q = clamp(q, lo, hi);
+    float4 texel = float4(content.eval(q));
+    // Most of a taller player is a slightly magnified clear face. Skip all
+    // caustics and dispersion here, leaving the rim in the full path below.
+    float clearFace = expanded * smoothstep(0.0, 0.65, wet) * smoothstep(100.0, 218.0, 2.0 * h.y / dp);
+    if (clearFace > 0.001 && be.z < -width + dp * 0.5) {
+        float3 planeColor = texel.rgb / max(0.0001, texel.a);
+        float gain0 = (0.94 - 0.62 * sat(tintOpacity));
+        float3 panel = planeColor * gain0 + float3(0.037,0.041,0.046) * (1.0 - 0.38 * pos.y);
+        float a0 = texel.a * coverage;
+        if (clearFace > 0.999 && be.z < -width - 9.0 * dp)
+            return half4(clamp(panel, float3(0.0),float3(1.0)) * a0, a0);
+    }
+    // Mochy's native blur already runs before the optical pass.
+    float alpha = texel.a;
+    float3 rgb = texel.rgb / max(alpha, 0.0001);
+    float3 strongest = lturn * lensMask > turn ? le : be;
+    float grazing = max(lturn * lensMask, turn);
+    // Keep RGB dispersion separate from the oblique footprint. Two taps
+    // shared by filtering and dispersion suppress sparkle on tiny type.
+    float2 fringe = delta * liq * dp *
+        (0.60 + sat(splitting)*(1.9+2.8*opening+1.30*lift+1.10*opened));
+    if (quality > 0.5 && dot(fringe, fringe) > 0.025) {
+        float4 red = float4(content.eval(clamp(q - fringe, lo, hi)));
+        float4 blue = float4(content.eval(clamp(q + fringe, lo, hi)));
+        float3 inside = mix(rgb,red.rgb/max(red.a,0.0001),sat(red.a*4.0));
+        float3 outsideRGB = mix(rgb,blue.rgb/max(blue.a,0.0001),sat(blue.a*4.0));
+        float3 filtered = 0.48*rgb + 0.26*(inside+outsideRGB);
+        rgb = mix(filtered, float3(inside.r,rgb.g,outsideRGB.b),sat(splitting*1.78));
+    }
+    // Fresnel reflection samples the actual environment on the other
+    // side of the silhouette, trading energy with the transmitted ray.
+    float shine = sat(glints);
+    if (quality > 0.5 && grazing * liq * shine > 0.04) {
+        float reach = min(max(margin-1.0,0.0),15.0*dp);
+        float2 outside = p+strongest.xy*min(reach,max(0.0,-strongest.z+dp*(2.1+8.3*(1.0-grazing))));
+        float4 refl = float4(content.eval(clamp(outside, lo, hi)));
+        float fres = sat(1.22*grazing);
+        float w = (0.065+0.29*fres*fres*fres*fres)*smoothstep(0.04,0.35,grazing);
+        rgb = mix(rgb,refl.rgb/max(refl.a,0.0001), w*refl.a*liq*shine);
+    }
+
+    // A second, compact filter only on the reading face. Bright small
+    // strokes underneath a title should not flicker through the lettering.
+    // Leave the curved edge and saturated album colours alone.
+    if (quality > 0.5 && dock+mini>0.5 && grazing<0.20 && opened<0.94) {
+        float2 stepUV = float2(1.48,1.37)*dp;
+        float4 a0 = float4(content.eval(clamp(q+stepUV,lo,hi)));
+        float4 a1 = float4(content.eval(clamp(q-stepUV,lo,hi)));
+        float4 a2 = float4(content.eval(clamp(q+float2(-stepUV.x,stepUV.y),lo,hi)));
+        float4 a3 = float4(content.eval(clamp(q+float2(stepUV.x,-stepUV.y),lo,hi)));
+        float4 avg = a0+a1+a2+a3;
+        float3 low = avg.rgb / max(0.0001,avg.a);
+        float satC = max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
+        float gray = 1.0 - smoothstep(0.02,0.29,satC);
+        float power = (0.14 + 0.57*gray) * (1.0 - smoothstep(0.015,0.20,grazing));
+        rgb = mix(rgb,low,power*(1.0-smoothstep(0.0,0.94,opened))*sat(avg.a));
+    }
+    // The bevel transmits bright detail all the way around its rim.
+    // Restrict the adaptive shade to the face, where Mochy draws white ink.
+    float y = lum(rgb);
+    float tint = sat(tintOpacity);
+    float3 vivid = max(mix(float3(y), rgb, 1.0 + 0.075 * liq), float3(0.0));
+    float energy2 = max(0.0, lum(vivid * vivid));
+    float edge = smoothstep(0.028,0.28,grazing);
+    // Most of the pane can stay clear. Reduce contrast specifically under
+    // the player title, glyphs and labels instead of smoking the whole lens.
+    float inkZone = 1.0;
+    if (dock > 0.5 && tabRow.y>1.0) {
+        float tabX = abs(fract((p.x-tabRow.x)/tabRow.y+0.5)-0.5);
+        float tabY = pos.y + 0.22;
+        float glyph = 1.0-smoothstep(0.16,0.56,tabX*tabX*4.0+tabY*tabY);
+        float text = smoothstep(0.04,0.35,pos.y)*(1.0-smoothstep(0.59,0.92,pos.y));
+        inkZone = 0.18+0.82*max(glyph,text);
+    }
+    if (mini>0.5) inkZone = 0.20+0.8*(1.0-smoothstep(0.41,0.88,abs(pos.y)));
+    if (button>0.0) inkZone = mix(inkZone,0.57*(1.0-smoothstep(0.01,0.52,dot(pos,pos))),button);
+    float read = inkZone * (1.0-0.96*edge) * (1.0-0.93*opened);
+    float exposure = (1.0-0.68*tint-0.08*(1.0-liq))*(1.0+0.14*opening);
+    float trans = exposure*(1.0-read*(0.067+0.18*menu))*(1.0+0.055*button);
+    float k = trans/(1.0+energy2*read*(1.13+0.95*menu-0.34*button));
+    float slope = sat(0.48 - pos.y * 0.41 - pos.x * 0.15 + dot(pos, lean) * 0.28);
+    float black = 1.0 - smoothstep(0.008,0.32,y);
+    float light = 0.042 - 0.028 * tint + 0.016 * (1.0 - liq) + 0.039 * held;
+    float3 body = vivid * k + float3(0.96, 0.98, 1.0) * (light + (0.040 + 0.038 * black) * slope)
+                * (1.0 - 0.39 * edge - 0.22 * y) + float3(chrome.rgb) * 0.033;
+    // A low, broad reflection travels along the black bar with the lens.
+    float gliding = (p.x - lens.x) / max(lens.z,dp);
+    float pool = shown * pulseBand(gliding * 0.86);
+    float arc = pulseBand((pos.y + 0.83 - pos.x*pos.x*0.18 + 0.06 * lean.y)*6.0);
+    float floorLight = pulseBand((pos.y - 0.83 + 0.24 * pos.x*pos.x)*7.5);
+    float3 silver = float3(0.90,0.96,1.0);
+    body += silver * shine * black * ((0.074 + 0.073 * held) * arc *
+            pulseBand((pos.x + 0.57 - lean.x)*1.9) + 0.073 * floorLight *
+            pulseBand((pos.x - 0.46 - lean.x)*1.65));
+    body += float3(accent.rgb) * black * pool * shine * (0.022 + 0.086 * lift);
+    float gain = (0.18 + 1.04 * shine) * (0.55 + 0.45 * liq) * (1.0 + 0.35 * motion);
+    float2 ripple = float2(pool * lift * (lens.x - mid.x)/h.x,0.0);
+    body = polish(body, be, pos, lean + ripple * 0.35, dp, turn, gain * inner * (1.0-0.92*lensMask*lift), motion);
+    if (shown > 0.001) {
+        float shadow = 1.0 - smoothstep(0.0, (3.5 + 4.0 * lift) * dp, max(0.0, le.z));
+        body *= 1.0 - shadow * (1.0 - lensMask) * shown * (0.16 + 0.19 * lift);
+        if (lensMask > 0.001) {
+            float2 uv = (p - lens.xy) / lens.zw;
+            float path = (lens.x - mid.x) / h.x;
+            float2 tilt = float2(path, 0.14 * lift);
+            float3 cap = body * (0.71 + 0.34 * lift) + float3(accent.rgb) * 0.010;
+            cap += float3(0.087 - 0.074 * lift - 0.012 * uv.y);
+            // Glints follow the turning surface of the raised lens.
+            float crest = pulseBand((uv.y + 0.81 - 0.22 * uv.x*uv.x)*5.8);
+            float trough = pulseBand((uv.y - 0.86 + 0.29 * uv.x*uv.x)*8.0);
+            float keyX = uv.x - path * 0.54;
+            float focus = crest * pulseBand((keyX + 0.45)*2.25)
+                        + trough * pulseBand((keyX - 0.56)*2.6);
+            cap += silver * focus * shine * (0.035 + 0.23 * lift) * (0.26 + 0.74 * black);
+            cap += float3(accent.rgb) * shine * lift * lturn * (0.18 - 0.10*uv.x);
+            // Lower the centre exposure a little more under a dim accent.
+            float v = lum(cap * cap);
+            float limit = mix(0.035,0.109,smoothstep(0.28,0.78,lum(float3(accent.rgb))));
+            limit *= 1.0+0.65*lift;
+            float atten = sqrt(limit / max(v, limit));
+            cap *= mix(1.0,atten,(0.53+0.47*inkZone)*(1.0-smoothstep(0.02,0.26,lturn)));
+            cap = polish(cap, le, uv, tilt, dp, lturn, gain * (0.26 + 0.97 * lift), lift);
+            body = mix(body, cap, lensMask);
+        }
+    }
+    if (dock + mini > 0.5) {
+        float depth = max(0.0, -shell.z / dp);
+        float leading = smoothstep(0.05, 0.91, abs(shell.y));
+        float t = pos.x + 0.56 - 1.17 * travel + 0.49 * pinch;
+        float u = pos.x - 0.64 + 0.64 * travel - 0.66 * pinch;
+        float focus = shell.y < 0.0 ? pulseBand(3.25*t) : pulseBand(3.8*u);
+        float spec = pulseBand((depth - 0.52)*2.55) * (0.18 + 0.62 * focus)
+                   + pulseBand((depth - 2.8 - 2.4*motion)*0.9) * (0.030 + 0.14 * focus) * (0.4 + 0.9 * motion);
+        float3 litRim = mix(float3(0.73,0.87,1.0),float3(1.0,0.98,0.91),sat(0.5 - 0.5 * shell.y));
+        body = mix(body,litRim,sat(shine * spec * (0.42 + 0.58 * leading) * (1.0 + 0.42 * motion)));
+        float blend = clearFace * (1.0 - smoothstep(-width - 9.0*dp, -width + 0.5*dp, be.z));
+        float3 planeColor = texel.rgb / max(0.0001, texel.a);
+        float3 panel = planeColor * (0.94 - 0.62 * tint) + float3(0.037,0.041,0.046) * (1.0 - 0.38 * pos.y);
+        body = mix(body, panel, blend);
+    }
+    float a = alpha * coverage;
+    return half4(clamp(body, float3(0.0), float3(1.0)) * a, a);
+}
