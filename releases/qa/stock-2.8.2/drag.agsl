@@ -1,0 +1,113 @@
+// Theme screen pass, Android 13+. Only samples the already visible frame.
+// The two specular highlights in shoulder.agsl move with the sheet. Their
+// colour ratios locate its bevel without a clock or a player-progress API.
+uniform shader content;
+uniform float2 size;
+uniform float density;
+uniform float sheetBend;
+uniform float liquidness;
+uniform float curvature;
+uniform float splitting;
+uniform float glints;
+
+float sat(float x) { return clamp(x, 0.0, 1.0); }
+float band(float x) { return 1.0/(1.0 + x*x); }
+float peak(float3 v) { return max(max(v.r,v.g),v.b); }
+
+// Infer depth only when both reflections agree. Use ratios to allow the
+// player's dim overlay; reject unrelated colour pairs before bending a row.
+float2 locate(float row) {
+    float3 cool = float3(content.eval(float2(0.38*size.x,row)).rgb);
+    if (cool.b < 0.12 || cool.b < cool.r+0.081 || cool.b < cool.g+0.027) return float2(0.0);
+    float3 warm = float3(content.eval(float2(0.62*size.x,row)).rgb);
+    float scale = 0.5*(cool.b+warm.r);
+    if (abs(cool.b-warm.r)>0.045 || warm.r < warm.b+0.084 || scale<0.13) return float2(0.0);
+    float t = ((1.54*scale - cool.r - warm.b)/max(scale*1.05,0.01));
+    if (t < -0.035 || t > 1.01) return float2(0.0);
+    float3 a = scale*float3(0.76-0.58*t,0.89-0.40*t,1.0);
+    float3 b = scale*float3(1.0,0.88-0.26*t,0.78-0.47*t);
+    float error = max(peak(abs(cool-a)),peak(abs(warm-b)));
+    float fit = (1.0-smoothstep(0.010,0.038,error))*
+                smoothstep(0.46,0.66,scale/max(0.10,1.0-0.79*t));
+    return float2(16.0*sat(t),fit);
+}
+
+half4 main(float2 p) {
+    half4 original = content.eval(p);
+    float strength = sat(sheetBend)*sat(liquidness);
+    float dp = max(0.5,density);
+    if (strength < 0.001 || size.x < 160.0*dp || size.y < 160.0*dp) return original;
+    // The same two probe rows are shared across the screen. A second
+    // sample extends the inner face without making the highlights taller.
+    float stepPx = floor(12.0*dp+0.5);
+    float2 first = locate(p.y);
+    float2 second = float2(0.0);
+    if (p.y > stepPx)
+        second = locate(p.y-stepPx);
+    float weight = smoothstep(0.0,1.65,second.x)*second.y;
+    float fit = max(first.y,weight);
+    if (fit < 0.001) return original;
+    float z = mix(first.x,second.x+stepPx/dp,first.y < 0.01 ? 1.0 : weight);
+    // Confirm another row of the gradient so a similarly coloured image
+    // or the soft end of the glint cannot bend a line on its own.
+    float top = p.y-z*dp;
+    float offset = (z<4.0 || (z>12.0 && z<16.0)) ? 9.0 : 3.0;
+    float scan = clamp(top+offset*dp,0.5,size.y-0.5);
+    float2 confirm = locate(scan);
+    fit *= confirm.y*(1.0-smoothstep(0.37,0.95,abs(confirm.x-offset)));
+    if (fit < 0.001 || z>25.0) return original;
+    // Match the moving horizontal clip conservatively, including the mini
+    // player's inset and the corners. Never warp text on either side.
+    float closed = sat(top/max(1.0,size.y-144.0*dp));
+    // Ease in under the outgoing mini glass. The position only weights
+    // intensity, the optical seam itself comes from the measured glints.
+    fit *= 1.0-0.92*smoothstep(0.84,0.94,closed);
+    float side = min(p.x,size.x-p.x)/dp;
+    float inset = max(56.0,0.5*size.x/dp-270.0)*closed;
+    float edge = smoothstep(inset,inset+13.0,side);
+    float mask = fit*edge*smoothstep(0.0,1.3,z)*(1.0-smoothstep(11.0,25.0,z));
+    if (mask < 0.001 || top < -1.3*dp) return original;
+
+    float x = 2.0*p.x/size.x-1.0;
+    float arc = 1.0-x*x;
+    float slope = 4.0*closed*(1.0-closed);
+    float curve = sat(curvature);
+    // The outer rays look across the seam into the strip ABOVE the player.
+    // Near the top of the display they turn inwards onto the artwork.
+    float turn = 1.0-smoothstep(0.0,24.0,z);
+    float travel = (7.0+15.5*curve+7.0*slope)*(0.7+0.3*arc)*turn;
+    float reach = max(0.0,top-0.5);
+    // A short fold turns the first reflection back on itself.
+    float fold = (3.4+4.0*curve)*band((z-1.6)*0.65);
+    float outside = min(reach,dp*max(0.0,travel-fold*turn));
+    float windowLight = smoothstep(0.0,22.0*dp,reach);
+    float2 ray = float2(p.x+dp*x*(1.2+5.0*curve)*turn,top-outside);
+    float2 inward = float2(p.x-dp*x*turn*6.0,top+dp*(25.0+travel));
+    float2 lo = float2(0.5);
+    float2 hi = max(lo,size-0.5);
+    float3 inside = float3(content.eval(clamp(inward,lo,hi)).rgb);
+    float2 split = float2(0.3*x,1.0)*dp*sat(splitting)*(0.55+1.05*turn);
+    float3 captured = float3(content.eval(clamp(ray,lo,hi)).rgb);
+    float3 red = float3(content.eval(clamp(ray-split,lo,hi)).rgb);
+    float3 blue = float3(content.eval(clamp(ray+split,lo,hi)).rgb);
+    float3 dispersed = float3(red.r,captured.g,blue.b);
+    float3 light = mix(inside,mix(captured,dispersed,0.70),windowLight*0.82);
+    // Clean the glint tails where they meet the inner face, borrowing
+    // the neighbouring player colour. Keep the fine silver lip.
+    float nearSpot = abs(abs(p.x-0.5*size.x)-0.12*size.x)/dp;
+    float spot = (1.0-smoothstep(1.6,2.6+9.0*turn*turn,nearSpot))*smoothstep(0.6,3.6,z);
+    float3 base = float3(original.rgb);
+    if (spot > 0.001) {
+        float2 stepX = float2((4.0+9.0*turn*turn)*dp,0.0);
+        float3 local = 0.5*float3(content.eval(p+stepX).rgb+content.eval(p-stepX).rgb);
+        base = mix(base,local,spot*(1.0-smoothstep(16.0,18.0,z)));
+    }
+    float sweep = band((x-0.84+1.67*closed)*3.8);
+    float focus = band((z-4.3-2.5*arc-1.4*slope)*0.72);
+    float sheen = (0.035+0.28*sweep)*focus + 0.33*band((z-1.5)*1.75) + 0.083*band((z-14.0+2.0*x*x)*0.68);
+    float3 tint = mix(float3(0.76,0.92,1.0),float3(1.0,0.94,0.83),0.5+0.5*x);
+    float3 rgb = mix(base,light,0.32+0.61*turn);
+    rgb = mix(rgb,tint,sat(glints)*sheen);
+    float3 corrected = mix(float3(original.rgb),base,strength*fit*edge);
+    return half4(mix(corrected,clamp(rgb,0.0,1.0)*float(original.a),mask*strength),original.a);
+}

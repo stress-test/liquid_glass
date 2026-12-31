@@ -1,0 +1,45 @@
+// Soft lighting on the native player sheet, synchronized with the artwork.
+// No independent animation or time uniform: pause stays visually stable.
+uniform float2 size;
+uniform float density;
+layout(color) uniform half4 cover;
+float band(float x) { return 1.0/(1.0+x*x); }
+half4 main(float2 p) {
+    float dp = max(0.5,density);
+    float width = max(size.x,1.0);
+    float x = p.x/width*2.0-1.0;
+    float y = max(p.y,0.0)/dp;
+    float side = max(0.0,min(p.x,size.x-p.x))/dp;
+    if (y>74.0 && side>11.0) return half4(0.0);
+    float sweep = 0.6*band((x+0.48)*3.3) + 0.55*band((x-0.62)*4.1);
+    // Smoothly taper upper shine so it doesn't flash on a moving cover.
+    float topFade = 1.0-smoothstep(25.0,73.0,y);
+    float upper = (0.075+0.32*sweep)*band((y-1.4)*0.83);
+    float caustic = (0.025+0.09*sweep)*band((y-8.0+2.8*x*x)*0.50);
+    float shoulder = (upper+caustic)*topFade*smoothstep(2.5,16.0,side);
+    // A shallow, continuous side gradient avoids orientation-dependent seams.
+    float edge = 0.095*band((side-1.15)*0.85)*
+                 (1.0-smoothstep(3.5,12.0,side))*
+                 (1.0-smoothstep(4.0,70.0,y));
+    float a = clamp(shoulder+edge,0.0,0.36);
+    float3 tone = max(float3(cover.rgb),float3(0.0));
+    float luminance = dot(tone,float3(0.2126,0.7152,0.0722));
+    float3 white = mix(float3(0.83,0.94,1.0),float3(1.0,0.96,0.88),0.5-0.35*x);
+    float3 key = mix(white,tone/max(0.35,max(tone.r,max(tone.g,tone.b))),
+                     0.30*smoothstep(0.02,0.55,luminance));
+    // Continue a faint curved reflection along both sides of the open player.
+    float wall = (0.032+0.085*band(6.5*(p.y/max(1.0,size.y)-0.37)))*
+                 band((side-1.5)*1.14)*(1.0-smoothstep(6.0,10.0,side));
+    a = clamp(a+wall,0.0,0.44);
+    half4 base = half4(key*a,a);
+    // Paired blue and amber glints on the bevel. The screen pass uses
+    // their colour ratios to track vertical depth even under a black tint.
+    float t = clamp(y/16.0,0.0,1.0);
+    float d = abs(abs(p.x-0.5*width)-0.12*width)/dp;
+    float gleam = (1.0-smoothstep(1.02,1.62+9.0*(1.0-t)*(1.0-t),d))*
+                  (1.0-smoothstep(15.0,17.0,y));
+    float3 blue = float3(0.76-0.58*t,0.89-0.40*t,1.0);
+    float3 amber = float3(1.0,0.88-0.26*t,0.78-0.47*t);
+    float3 lamp = (p.x<0.5*width ? blue : amber)*(1.0-0.79*t);
+    return half4(mix(float4(base),float4(lamp,1.0),gleam));
+}

@@ -1,0 +1,63 @@
+// The artwork follows the native cover transform and pause state.
+// Keep the middle pixel-perfect; only the rim receives refraction.
+uniform shader content;
+uniform float2 size;
+uniform float density;
+uniform float bevel;
+
+float band(float x) { return 1.0 / (1.0 + x*x); }
+half4 main(float2 p) {
+    float dp = max(density, 0.5);
+    float2 h = max(0.5*size, float2(1.0));
+    float2 d = p-h;
+    float2 gap = h-abs(d);
+    float shortGap = min(gap.x,gap.y);
+    float reach = min(min(h.x,h.y)*0.18, dp*(12.0+7.0*max(bevel,0.0)));
+    // The entire centre remains untouched, even for sharp or bright artwork.
+    if (shortGap >= reach) return content.eval(p);
+    float radius = min(min(h.x,h.y)*0.25, max(1.0, 11.0*max(bevel,0.0)*dp));
+    float2 qcorner = max(float2(0.0),radius-gap);
+    float cornerDistance = length(qcorner);
+    // Follow the rounded card's contour as Mochy scales the artwork.
+    float roundGap = max(0.0,max(shortGap,radius)-cornerDistance);
+    // Use a continuous signed corner blend instead of switching normals.
+    float weight = smoothstep(-max(1.0,0.4*radius),max(1.0,0.4*radius),gap.x-gap.y);
+    float2 axis = mix(float2(1.0,0.0),float2(0.0,1.0),weight);
+    float cornerBlend = smoothstep(0.0,max(1.0,0.7*radius),cornerDistance);
+    float2 normal = mix(axis,qcorner/max(length(qcorner),0.0001),cornerBlend)*sign(d);
+    normal *= inversesqrt(max(dot(normal,normal),0.0001));
+    float t = clamp(1.0-roundGap/max(reach,0.5),0.0,1.0);
+    // Smooth onset: zero distortion and zero first derivative at inner rim.
+    float rim = t*t*(3.0-2.0*t);
+    float2 lo = float2(0.5);
+    float2 hi = max(size-0.5,lo);
+    float offset = dp*(4.3+1.55*clamp(bevel,0.0,2.0))*rim;
+    float2 warped = clamp(p-normal*offset,lo,hi);
+    half4 sampleColor = content.eval(warped);
+    half4 sourceColor = content.eval(p);
+    float a = float(sourceColor.a);
+    // The artist's alpha remains authoritative, including transparent corners.
+    float3 base = float3(sourceColor.rgb)/max(a,0.0001);
+    float3 refracted = float3(sampleColor.rgb)/max(float(sampleColor.a),0.0001);
+    float3 rgb = mix(base,refracted,rim*0.84);
+    float dispersion = rim*dp*(0.42+0.12*clamp(bevel,0.0,2.0));
+    if (dispersion > 0.01) {
+        half4 r = content.eval(clamp(warped-normal*dispersion,lo,hi));
+        half4 b = content.eval(clamp(warped+normal*dispersion,lo,hi));
+        float3 channels = float3(float(r.r)/max(float(r.a),0.0001),rgb.g,
+                                  float(b.b)/max(float(b.a),0.0001));
+        rgb = mix(rgb,channels,0.28*rim);
+    }
+    float2 uv = d/h;
+    float cornerLight = 0.5*band(3.2*(uv.x+0.45))+
+                        0.5*band(3.1*(uv.x-0.48));
+    float highlight = (0.075+0.17*cornerLight)*band(4.0*(t-0.60))*rim;
+    float gleam = band((roundGap/dp-1.05)*1.6);
+    float facing = dot(normal,float2(-0.54,-0.84));
+    float sparkle = 0.5+0.5*facing;
+    highlight += rim*gleam*(0.085+0.34*sparkle*sparkle);
+    rgb *= 1.0-0.10*(1.0-sparkle)*band((roundGap/dp-3.8)*0.81)*rim;
+    float3 tint = mix(float3(0.80,0.92,1.0),float3(1.0,0.97,0.91),0.5-0.5*normal.y);
+    rgb = mix(rgb,tint,clamp(highlight,0.0,0.46));
+    return half4(clamp(rgb,0.0,1.0)*a,a);
+}
