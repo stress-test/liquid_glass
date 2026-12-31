@@ -1,27 +1,30 @@
-// Sunlit, slowly drifting dune crests. Dark valleys keep the time labels legible.
+// Smooth sunlit crests. Avoid step-sized thresholds that shimmer at edges.
 uniform float2 size;
 uniform float time;
 float3 ridge(float3 under, float x, float y, float span, float3 shade, float3 light) {
-    float cusp = y / span;
-    float rim = exp(-abs(7.5 * cusp));
-    float3 face = mix(shade,light,0.05 + 0.95 * exp(-1.75*abs(cusp)));
-    face += float3(0.35,0.15,0.055)*rim;
-    face *= 0.82 + 0.18*cos(4.1*x + cusp);
-    return mix(under, face, smoothstep(-0.002,0.002,y));
+    float cusp = y/max(span,0.001);
+    float rim = exp(-7.5*abs(cusp));
+    float3 face = mix(shade,light,0.05+0.95*exp(-1.75*abs(cusp)));
+    face += float3(0.28,0.13,0.05)*rim;
+    face *= 0.85+0.15*cos(3.6*x+cusp);
+    // Wider spatial transition prevents subpixel flashing on scaled covers.
+    float feather = max(0.006,1.5/max(size.x,size.y));
+    return mix(under,face,smoothstep(-feather,feather,y));
 }
 half4 main(float2 p) {
-    float2 uv = p / max(size, float2(1.0));
-    float wide = smoothstep(0.84,1.15,size.x/max(1.0,size.y));
-    float t = time*0.40;
-    float x = (uv.x-0.5)*mix(1.0,1.65,wide) + 0.24*sin(t+0.2);
-    float y = (uv.y-0.78+0.17*wide)*mix(1.95,1.0,wide) + 0.086*cos(t*0.87);
-    float3 bg = mix(float3(0.035,0.140,0.38),float3(0.44,0.80,1.0),smoothstep(-0.63,0.26,y));
-    float a = y+0.097+0.14*sin(5.3*x+t*0.2) - 0.21*x;
+    float2 uv = p/max(size,float2(1.0));
+    float wide = smoothstep(0.84,1.15,size.x/max(size.y,1.0));
+    float t = time*0.30;
+    float x = (uv.x-0.5)*mix(1.0,1.55,wide)+0.18*sin(t+0.2);
+    float y = (uv.y-0.78+0.17*wide)*mix(1.95,1.0,wide)+0.065*cos(t*0.87);
+    float3 bg = mix(float3(0.030,0.115,0.30),float3(0.37,0.70,0.89),
+                    smoothstep(-0.63,0.26,y));
+    float a = y+0.097+0.14*sin(5.3*x+t*0.2)-0.21*x;
     float b = y-0.045+0.134*cos(4.9*x-0.38*t+0.6)+0.28*x;
     float c = y-0.162+0.090*sin(5.0*x+0.13*t)-0.22*x;
-    bg = ridge(bg,x,a,0.31,float3(0.26,0.03,0.14),float3(1.0,0.47,0.025));
-    bg = ridge(bg,x,b,0.21,float3(0.08,0.032,0.15),float3(1.0,0.34,0.11));
-    bg = ridge(bg,x,c,0.22,float3(0.03,0.05,0.16),float3(0.91,0.26,0.18));
-    bg *= 0.60+0.35*(1.0-smoothstep(0.08,0.41,abs(y)));
+    bg = ridge(bg,x,a,0.31,float3(0.26,0.03,0.14),float3(0.90,0.42,0.05));
+    bg = ridge(bg,x,b,0.21,float3(0.08,0.032,0.15),float3(0.88,0.31,0.13));
+    bg = ridge(bg,x,c,0.22,float3(0.03,0.05,0.16),float3(0.81,0.25,0.19));
+    bg *= 0.56+0.33*(1.0-smoothstep(0.08,0.41,abs(y)));
     return half4(clamp(bg,0.0,1.0),1.0);
 }

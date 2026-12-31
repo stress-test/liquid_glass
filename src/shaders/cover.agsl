@@ -1,58 +1,57 @@
-// Read only the artwork. This layer is transformed with the app's moving
-// cover, including native scale and pause. No independent playback clock.
+// The artwork follows the native cover transform and pause state.
+// Keep the middle pixel-perfect; only the rim receives refraction.
 uniform shader content;
 uniform float2 size;
 uniform float density;
 uniform float bevel;
 
-float band(float x) { return 1.0/(1.0+x*x); }
+float band(float x) { return 1.0 / (1.0 + x*x); }
 half4 main(float2 p) {
-    float dp = max(density,0.5);
-    float2 h = max(0.5*size,float2(1.0));
+    float dp = max(density, 0.5);
+    float2 h = max(0.5*size, float2(1.0));
     float2 d = p-h;
     float2 gap = h-abs(d);
-    float reach = min(min(h.x,h.y)*0.235,dp*(17.0+10.0*bevel));
     float shortGap = min(gap.x,gap.y);
-    if (shortGap>1.20*reach) return content.eval(p);
-    float corner = min(min(h.x,h.y),12.0*bevel*dp);
-    float2 f = corner-gap;
-    float2 v = max(f,float2(0.0));
-    float l = length(v);
-    float z = max(0.0,corner-l-min(max(f.x,f.y),0.0));
-    float2 n = l>0.0001 ? v/max(0.0001,l) : (gap.x<gap.y ? float2(1.0,0.0) : float2(0.0,1.0));
-    // Round the inner gradient too. The deep lip can be wider than the
-    // physical corner radius, especially once the cover fills the screen.
-    float soft = 0.85*reach;
-    float k = smoothstep(-soft,soft,gap.y-gap.x);
-    float side = abs(gap.x-gap.y);
-    float bridge = max(0.0,soft-side);
-    float flow = smoothstep(0.0,max(0.5,0.84*corner),z);
-    float heat = mix(z,max(0.0,shortGap-0.25*bridge*bridge/max(soft,0.01)),flow);
-    float2 normal = mix(n,float2(k,1.0-k),flow)*sign(d);
-    normal *= inversesqrt(max(0.0001,dot(normal,normal)));
-    float2 uv = d/h;
-    float t = clamp(1.0-heat/max(0.5,reach),0.0,1.0);
-    float turn = t*t*(0.68+0.32*t);
-    float bend = turn*(1.0-0.065*uv.x*uv.x+0.22*bevel);
-    float2 tangent = float2(uv.x*normal.y*normal.y,uv.y*normal.x*normal.x);
-    float2 hi = max(size-0.5,float2(0.5));
+    float reach = min(min(h.x,h.y)*0.18, dp*(12.0+7.0*max(bevel,0.0)));
+    // The entire centre remains untouched, even for sharp or bright artwork.
+    if (shortGap >= reach) return content.eval(p);
+    float radius = min(min(h.x,h.y)*0.25, max(1.0, 11.0*max(bevel,0.0)*dp));
+    float2 qcorner = max(float2(0.0),radius-gap);
+    float cornerDistance = length(qcorner);
+    float roundGap = min(gap.x,gap.y);
+    // Use a continuous signed corner blend instead of switching normals.
+    float weight = smoothstep(-max(1.0,0.4*radius),max(1.0,0.4*radius),gap.y-gap.x);
+    float2 axis = mix(float2(1.0,0.0),float2(0.0,1.0),weight);
+    float cornerBlend = smoothstep(0.0,max(1.0,0.7*radius),cornerDistance);
+    float2 normal = mix(axis,qcorner/max(length(qcorner),0.0001),cornerBlend)*sign(d);
+    normal *= inversesqrt(max(dot(normal,normal),0.0001));
+    float t = clamp(1.0-roundGap/max(reach,0.5),0.0,1.0);
+    // Smooth onset: zero distortion and zero first derivative at inner rim.
+    float rim = t*t*(3.0-2.0*t);
     float2 lo = float2(0.5);
-    float2 q = clamp(p - (normal*(1.82*bend)+tangent*(0.64*t*t))*reach,lo,hi);
-    float4 col = float4(content.eval(q));
-    float3 rgb = col.rgb/max(0.0001,col.a);
-    if (turn>0.035) {
-        float2 ray = normal*dp*turn*(1.43+0.62*bevel);
-        float4 red = float4(content.eval(clamp(q-ray,lo,hi)));
-        float4 blue = float4(content.eval(clamp(q+ray,lo,hi)));
-        rgb.r = mix(rgb.r,red.r/max(red.a,0.0001),red.a);
-        rgb.b = mix(rgb.b,blue.b/max(blue.a,0.0001),blue.a);
+    float2 hi = max(size-0.5,lo);
+    float offset = dp*(2.1+1.1*clamp(bevel,0.0,2.0))*rim;
+    float2 warped = clamp(p-normal*offset,lo,hi);
+    half4 sampleColor = content.eval(warped);
+    half4 sourceColor = content.eval(p);
+    float a = float(sourceColor.a);
+    // The artist's alpha remains authoritative, including transparent corners.
+    float3 base = float3(sourceColor.rgb)/max(a,0.0001);
+    float3 refracted = float3(sampleColor.rgb)/max(float(sampleColor.a),0.0001);
+    float3 rgb = mix(base,refracted,rim*0.84);
+    float dispersion = rim*dp*(0.42+0.12*clamp(bevel,0.0,2.0));
+    if (dispersion > 0.01) {
+        half4 r = content.eval(clamp(warped-normal*dispersion,lo,hi));
+        half4 b = content.eval(clamp(warped+normal*dispersion,lo,hi));
+        float3 channels = float3(float(r.r)/max(float(r.a),0.0001),rgb.g,
+                                  float(b.b)/max(float(b.a),0.0001));
+        rgb = mix(rgb,channels,0.28*rim);
     }
-    float lane = normal.y<0.0 ? uv.x+0.49 : uv.x-0.54;
-    float glint = 0.55*band(3.1*lane)+0.45*band(3.4*(uv.y+0.53));
-    float depth = z/dp;
-    float spark = (0.10+0.75*glint)*band(2.5*(depth-0.56))
-                + (0.042+0.20*glint)*band(0.72*(depth-3.15));
-    float3 tint = mix(float3(0.76,0.90,1.0),float3(1.0,0.975,0.92),0.5-0.5*normal.y);
-    float a = float(content.eval(p).a);
-    return half4(mix(clamp(rgb,float3(0.0),float3(1.0)),tint,spark*t)*a,a);
+    float2 uv = d/h;
+    float cornerLight = 0.5*band(3.2*(uv.x+0.45))+
+                        0.5*band(3.1*(uv.x-0.48));
+    float highlight = (0.075+0.17*cornerLight)*band(4.0*(t-0.60))*rim;
+    float3 tint = mix(float3(0.80,0.92,1.0),float3(1.0,0.97,0.91),0.5-0.5*normal.y);
+    rgb = mix(rgb,tint,clamp(highlight,0.0,0.22));
+    return half4(clamp(rgb,0.0,1.0)*a,a);
 }
