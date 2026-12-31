@@ -1,10 +1,53 @@
-# Liquid glass
+<div align="center">
 
-Module giao diện cho Mochy Music với nền đen, thanh điều hướng khúc xạ theo nội dung và trình phát có hiệu ứng kính trên ảnh bìa.
+# ◈ Liquid Glass
 
-**[Tải module 2.8.0](https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip)** · [Hướng dẫn Android](android/README.md) · [Kiểm thử máy thật](tests/devices.md)
+**Một lớp kính sống cho Mochy Music.**
 
-Trong Mochy, chọn **Settings → Module Manager → Add modules → Add from a file**. Chọn trực tiếp tệp `.mochyymodule.zip`, giữ nguyên tệp nén. Mở **Mochy → Liquid glass** để chỉnh Lens curvature, Edge depth và Drag refraction. Chọn **Live Glass** để thử nền chuyển động.
+Khúc xạ theo nội dung · Ánh sáng mềm · Trình phát giàu chiều sâu
+
+![Version](https://img.shields.io/badge/module-2.8.0-64748b?style=flat-square)
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84?style=flat-square)
+![Shaders](https://img.shields.io/badge/rendering-AGSL-8b5cf6?style=flat-square)
+[![Issues](https://img.shields.io/github/issues/stress-test/liquid_glass?style=flat-square)](https://github.com/stress-test/liquid_glass/issues)
+
+[**↓ Tải module 2.8.0**](https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip) · [Android](android/README.md) · [Roadmap](#phân-công-cho-5-người) · [Pull requests](https://github.com/stress-test/liquid_glass/pulls)
+
+</div>
+
+---
+
+## Tổng quan
+
+Liquid Glass là module giao diện cho Mochy Music, kết hợp nền đen với hiệu ứng quang học trên thanh điều hướng, ảnh bìa và trình phát.
+
+| Thành phần | Trải nghiệm |
+| :--- | :--- |
+| **Navigation** | Thanh điều hướng khúc xạ nội dung phía sau |
+| **Player** | Kính trên ảnh bìa và ánh sáng ở viền |
+| **Live Glass** | Nền chuyển động trong trình phát |
+| **Optics** | Tùy chỉnh Lens curvature, Edge depth và Drag refraction |
+
+> [!NOTE]
+> Phiên bản module hiện được cung cấp là **2.8.0**. Các nâng cấp trên nhánh phát triển chưa mặc nhiên thuộc bản phát hành này.
+
+## Cài đặt nhanh
+
+1. [Tải tệp module ZIP](https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip).
+2. Trong Mochy, mở **Settings → Module Manager → Add modules → Add from a file**.
+3. Chọn tệp `.mochyymodule.zip` trực tiếp, không giải nén.
+4. Mở **Mochy → Liquid glass** để tùy chỉnh hoặc bật **Live Glass**.
+
+## Cấu trúc dự án
+
+| Thư mục | Vai trò |
+| :--- | :--- |
+| [src/](src/) | Mã nguồn module và shader |
+| [android/](android/) | Tích hợp Android thử nghiệm |
+| [tests/](tests/) | Kiểm thử đồ họa và thiết bị |
+| [tools/](tools/) | Công cụ build và đóng gói |
+| [releases/](releases/) | Gói module đã phát hành |
+| [team/](team/) | Phân công và tiêu chí nghiệm thu |
 
 ## Phân công cho 5 người
 
@@ -68,3 +111,13 @@ Các phép thử trên máy tính chưa đo được hiệu năng của điện 
 Mochy gốc che nền trang khi mở khoảng 18% hành trình trình phát. Khi đó module tiếp tục lấy màu từ ảnh bìa và nền trình phát. [Bản vá Android thử nghiệm](android/README.md) dành riêng cho việc kéo dài hiệu ứng này. Bản vá đã được kiểm tra khả năng áp dụng lên mã nguồn gốc, chưa được build hay thử trên máy thật.
 
 Giao diện phát triển từ module Pearmochy do chủ dự án cung cấp. Dự án sử dụng định dạng module của [Mochy Music](https://github.com/realidkroo/Mochy-Music). Thông tin về dự án gốc và quyền sử dụng tài nguyên cần được giữ lại khi chia sẻ bản chỉnh sửa.
+
+---
+
+<div align="center">
+
+**Liquid Glass · Built for Mochy Music**
+
+[Issues](https://github.com/stress-test/liquid_glass/issues) · [Contribute](https://github.com/stress-test/liquid_glass/pulls) · [Upstream](https://github.com/realidkroo/Mochy-Music)
+
+</div>
