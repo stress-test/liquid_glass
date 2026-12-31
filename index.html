@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b10">
+  <title>Liquid Glass · Thử kính tương tác</title>
+  <meta name="description" content="Kéo thấu kính qua dải màu, thử các hình dạng và điều chỉnh khúc xạ của Liquid Glass cho Mochy Music.">
+  <meta property="og:title" content="Liquid Glass · Thử kính tương tác">
+  <meta property="og:image" content="https://raw.githubusercontent.com/stress-test/liquid_glass/main/docs/assets/liquid-glass.webp">
+  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="preload" href="./prism.webp" as="image">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="./mark.svg" alt="">Liquid Glass</h1>
+    <nav>
+      <a class="source" aria-label="GitHub" href="https://github.com/stress-test/liquid_glass">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 22v-3.5c0-1 .1-1.7.7-2.2-4-.4-6.7-2.3-6.7-6.7 0-1.4.5-2.6 1.4-3.5C4.2 5.5 3.8 4 4.6 2.2c1.2-.3 3.4 1 4.2 1.6a13 13 0 0 1 6.4 0c.8-.6 3-1.9 4.2-1.6.8 1.8.4 3.3.2 3.9.9.9 1.4 2.1 1.4 3.5 0 4.4-2.7 6.3-6.7 6.7.6.5.7 1.5.7 2.2V22M9 19c-5 1.5-5-3-7-3"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="download" href="https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>Tải module
+      </a>
+    </nav>
+  </header>
+  <main>
+    <section class="stage" aria-label="Bản thử tương tác">
+      <div id="surface" tabindex="0" role="group" aria-label="Di chuyển kính bằng cách kéo, chạm hoặc dùng phím mũi tên" aria-describedby="hint">
+        <canvas id="art" aria-hidden="true"></canvas>
+        <div id="lens"><canvas id="glass" aria-hidden="true"></canvas></div>
+        <div id="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>Kéo kính để thử</div>
+      </div>
+      <div class="tools">
+        <button id="motion" title="Dừng chuyển động nền" aria-label="Dừng chuyển động nền">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5v14m8-14v14" stroke-width="3.5"/><path class="play" d="m6 4 13 8-13 8Z"/></svg>
+        </button>
+        <button id="letters" title="Hiện chữ trên nền" aria-label="Hiện chữ trên nền" aria-pressed="true">Aa</button>
+        <button id="expand" title="Mở rộng" aria-label="Mở rộng">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="open" d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/><path class="close" d="M9 4v5H4m16 0h-5V4m-6 16v-5H4m16 0h-5v5"/></svg>
+        </button>
+      </div>
+      <noscript>Hãy bật JavaScript để di chuyển thấu kính.</noscript>
+    </section>
+    <aside aria-labelledby="settings">
+      <div class="row"><h2 id="settings">Tùy chỉnh</h2>
+        <button id="reset" title="Khôi phục mặc định"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Đặt lại</button>
+      </div>
+      <fieldset><legend>Phông nền</legend>
+        <div class="scenes">
+          <button type="button" data-bg="prism" aria-pressed="true"><img src="./prism.webp" alt="">Prism</button>
+          <button type="button" data-bg="flow" aria-pressed="false"><img src="./flow.webp" alt="">Flow</button>
+          <button type="button" data-bg="dawn" aria-pressed="false"><img src="./dawn.webp" alt="">Dawn</button>
+          <button type="button" id="custom" data-bg="custom" aria-pressed="false" title="Chọn ảnh trên máy. Ảnh chỉ được xử lý trong trình duyệt.">
+            <span id="thumb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></span>Ảnh riêng
+          </button>
+          <input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+        </div>
+      </fieldset>
+      <fieldset><legend>Hình dạng</legend>
+        <div class="shapes">
+          <button data-shape="circle" aria-pressed="true"><i></i>Tròn</button>
+          <button data-shape="square" aria-pressed="false"><i></i>Vuông</button>
+          <button data-shape="pill" aria-pressed="false"><i></i>Dài</button>
+        </div>
+      </fieldset>
+      <div id="controls">
+        <label>Khúc xạ <output for="power"></output><input id="power" type="range" min="0" max="100" value="100"></label>
+        <label>Độ cong <output for="curve"></output><input id="curve" type="range" min="0" max="100" value="90"></label>
+        <label>Tán sắc <output for="color"></output><input id="color" type="range" min="0" max="100" value="40"></label>
+        <label>Kích thước <output for="scale"></output><input id="scale" type="range" min="20" max="75" value="42"></label>
+      </div>
+      <p role="status" id="message"></p>
+    </aside>
+  </main>
+  <footer><span>Mochy Music <b>/</b> 2.8.0 <b>·</b> <span id="engine">Bản xem thử</span></span>
+    <a href="https://github.com/stress-test/liquid_glass/blob/main/docs/guide.md">Hướng dẫn cài đặt <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>
