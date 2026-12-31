@@ -1,1 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420"><defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#080d19"/><stop offset="1" stop-color="#17132e"/></linearGradient><linearGradient id="glass" x2="1" y2="1"><stop stop-color="#d9f8ff" stop-opacity=".5"/><stop offset=".45" stop-color="#8aa8ff" stop-opacity=".08"/><stop offset="1" stop-color="#cbbaff" stop-opacity=".32"/></linearGradient><radialGradient id="halo"><stop stop-color="#687bfa" stop-opacity=".65"/><stop offset="1" stop-color="#687bfa" stop-opacity="0"/></radialGradient></defs><rect width="1200" height="420" rx="28" fill="url(#bg)"/><ellipse cx="960" cy="210" rx="330" ry="220" fill="url(#halo)"/><g transform="translate(865 205) rotate(-22)"><rect x="-115" y="-115" width="230" height="230" rx="68" fill="url(#glass)" stroke="#d4eaff" stroke-opacity=".65" stroke-width="2"/><rect x="-91" y="-91" width="182" height="182" rx="51" fill="none" stroke="#d4eaff" stroke-opacity=".23"/><path d="M-75 -80 Q-95 -80 -95 -35" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><circle r="38" fill="#e0edff" fill-opacity=".12"/><path d="M-10 -21 L24 0 -10 21Z" fill="#eef6ff"/></g><g font-family="Arial,sans-serif"><text x="78" y="90" fill="#aab9e8" font-size="17" letter-spacing="5">MOCHY MUSIC / UI MODULE</text><text x="72" y="203" fill="#f4f7ff" font-size="92" font-weight="bold" letter-spacing="-4">Liquid Glass</text><text x="78" y="254" fill="#b9c5e2" font-size="25">Optics. Motion. Clarity.</text><path d="M78 294 H590" stroke="#8192c4" opacity=".4"/><text x="78" y="333" fill="#b9c5e2" font-size="16" letter-spacing="3">ANDROID   /   AGSL   /   MODULE 2.8.0</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="520" viewBox="0 0 1440 520" role="img" aria-labelledby="title desc">
+<title id="title">Liquid Glass</title><desc id="desc">Original abstract glass ribbon, flowing light, and Liquid Glass wordmark.</desc>
+<defs>
+ <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#070b15"/><stop offset=".55" stop-color="#11182b"/><stop offset="1" stop-color="#201b36"/></linearGradient>
+ <radialGradient id="a"><stop stop-color="#4879ff" stop-opacity=".55"/><stop offset="1" stop-color="#4879ff" stop-opacity="0"/></radialGradient>
+ <radialGradient id="b"><stop stop-color="#b588ef" stop-opacity=".35"/><stop offset="1" stop-color="#b588ef" stop-opacity="0"/></radialGradient>
+ <linearGradient id="r" x1="0%" y1="5%" x2="100%" y2="100%"><stop stop-color="#d2f4ff" stop-opacity=".84"/><stop offset=".24" stop-color="#83a9ff" stop-opacity=".24"/><stop offset=".50" stop-color="#b4ccff" stop-opacity=".07"/><stop offset=".76" stop-color="#7e76d5" stop-opacity=".4"/><stop offset="1" stop-color="#f5d9ff" stop-opacity=".85"/></linearGradient>
+ <linearGradient id="edge" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#fff"/><stop offset=".42" stop-color="#8dcdff" stop-opacity=".12"/><stop offset=".82" stop-color="#a29afe" stop-opacity=".62"/><stop offset="1" stop-color="#fff"/></linearGradient>
+ <linearGradient id="t" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#fff"/><stop offset="1" stop-color="#d0dcf4"/></linearGradient>
+ <clipPath id="clip"><rect width="1440" height="520" rx="24"/></clipPath>
+</defs>
+<g clip-path="url(#clip)">
+ <rect width="1440" height="520" fill="url(#bg)"/>
+ <ellipse cx="1130" cy="238" rx="420" ry="410" fill="url(#a)"/>
+ <ellipse cx="1370" cy="420" rx="360" ry="270" fill="url(#b)"/>
+ <g fill="none" stroke="#a7b7e4" stroke-opacity=".08"><path d="M0 460H1440M0 70H1440M690 0V520M1390 0V520"/><circle cx="1110" cy="260" r="205"/><circle cx="1110" cy="260" r="253"/></g>
+ <g transform="translate(1080 260) rotate(-28)">
+ <rect x="-180" y="-140" width="360" height="280" rx="108" fill="#050a18" fill-opacity=".55" transform="translate(24 38)"/>
+ <rect x="-180" y="-140" width="360" height="280" rx="108" fill="url(#r)" stroke="url(#edge)" stroke-width="3"/>
+ <rect x="-165" y="-125" width="330" height="250" rx="95" fill="none" stroke="#f4f9ff" stroke-opacity=".25" stroke-width="1.5"/>
+ <path d="M-151 -54 Q-151 -111 -90 -112 L40 -112" fill="none" stroke="#fff" stroke-opacity=".92" stroke-width="4" stroke-linecap="round"/>
+ <path d="M-154 14 Q-154 111 -67 114 H59 Q139 114 153 49" fill="none" stroke="#d6e2ff" stroke-opacity=".45" stroke-width="3"/>
+ <circle cx="0" cy="0" r="61" fill="#d3e8ff" fill-opacity=".14" stroke="#e8f5ff" stroke-opacity=".55"/>
+ <path d="M-13 -25 L29 0 -13 25Z" fill="#f4f8ff"/>
+ </g>
+ <g font-family="Arial,Helvetica,sans-serif">
+ <text x="88" y="93" fill="#a6badb" font-size="18" font-weight="600" letter-spacing="4">STRESS-TEST / MOCHY MODULE</text>
+ <text x="82" y="222" fill="url(#t)" font-size="104" font-weight="700" letter-spacing="-5">Liquid Glass</text>
+ <text x="88" y="282" fill="#dbe5ff" font-size="29" font-weight="400">Optics. Motion. Clarity.</text>
+ <text x="88" y="326" fill="#a5b4d4" font-size="21">A dynamic glass experience for Mochy Music.</text>
+ <path d="M88 379H610" stroke="#9aabd5" stroke-opacity=".35"/>
+ <text x="88" y="420" fill="#a6badb" font-size="16" letter-spacing="3">ANDROID  /  AGSL  /  MODULE 2.8.0</text>
+ </g>
+</g>
+</svg>
