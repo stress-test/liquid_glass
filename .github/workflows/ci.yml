@@ -1,0 +1,60 @@
+name: Module CI
+
+on:
+  push:
+    branches: [main, 'feat/**', 'test/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: module-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build and graphics validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      EGL_PLATFORM: surfaceless
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - name: Install software graphics runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
+      - name: Install test dependencies
+        run: python -m pip install -r tests/requirements.txt
+      - name: Build module
+        run: python tools/build.py
+      - name: Validate rendering
+        run: python tests/render.py
+      - name: Validate motion
+        run: python tests/motion.py
+      - name: Validate GLES compilation
+        run: python tests/gles.py
+      - name: Compute package checksums
+        run: sha256sum dist/*.mochyymodule.zip > dist/SHA256SUMS.txt
+      - name: Upload verified test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquid-glass-${{ github.sha }}
+          path: |
+            dist/*.mochyymodule.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
