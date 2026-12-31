@@ -1,29 +1,27 @@
-## Nhiệm vụ
+## Phạm vi
 
-Closes #<!-- số Issue -->
+<!-- Điền số Issue. Chỉ dùng Closes khi PR này hoàn thành toàn bộ nhiệm vụ. -->
+Liên quan đến #
 
-## Thay đổi
+- Vấn đề và cách tái hiện
+- Thay đổi người dùng sẽ thấy
+- Tệp hoặc tham số dùng chung bị ảnh hưởng
 
-- Hành vi trước:
-- Hành vi sau:
-- Phạm vi tệp:
+## Bằng chứng kiểm thử
 
-## Kiểm tra
+<!-- Điền kết quả thực tế. Ghi rõ lý do với phần bỏ qua. Xóa các hàng không liên quan. -->
 
-- [ ] Đã chạy build hoặc kiểm tra bản vá tương ứng.
-- [ ] Đã chạy kiểm thử yêu cầu và ghi kết quả.
-- [ ] Đã ghi rõ thiết bị, phiên bản app hoặc môi trường mô phỏng.
-- [ ] Đã nêu phần chưa thử và ảnh hưởng tới nhóm khác.
-- [ ] Không thay đổi ngoài phạm vi Issue hoặc đã thống nhất với người phụ trách.
-
-| Kiểm thử | Kết quả thực tế |
+| Hạng mục | Kết quả hoặc liên kết |
 | --- | --- |
-| Build | |
-| Render / Motion / GLES | |
-| Android máy thật | |
+| Đóng gói và kiểm tra ZIP | |
+| Skia, chuyển động và GLES | |
+| Android gốc hoặc đã vá | |
+| Tài liệu, liên kết và hiển thị trên điện thoại | |
 
-## Minh họa (nếu thay đổi giao diện)
+<!-- Với thay đổi giao diện, đính kèm ảnh trước và sau trên cùng nền. Ghi rõ ảnh dựng hay chụp trên máy. Nếu đo hiệu năng, thêm thông tin thiết bị và số liệu theo tests/devices.md. -->
 
-Ảnh hoặc video trước/sau.
+## Trước khi ghép
 
-## Giới hạn và lưu ý tích hợp
+- [ ] Phạm vi khớp với Issue và mọi thay đổi dùng chung đã được trao đổi với người phụ trách.
+- [ ] Đã ghi kết quả, phần chưa kiểm tra và ảnh hưởng đến các nhánh khác.
+- [ ] Đã kiểm tra các tệp đính kèm và loại bỏ thông tin cá nhân.

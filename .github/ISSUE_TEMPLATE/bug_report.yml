@@ -1,0 +1,64 @@
+name: Báo lỗi
+description: Mô tả sự cố cài đặt, hiển thị, thao tác hoặc hiệu năng của Liquid Glass.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Xem [cách khắc phục sự cố](https://github.com/stress-test/liquid_glass/blob/main/docs/guide.md#khắc-phục-sự-cố) trước khi gửi.
+        Chỉ đính kèm ảnh hoặc nhật ký đã che thông tin cá nhân.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Khu vực gặp lỗi
+      options:
+        - Cài đặt hoặc cập nhật
+        - Thanh điều hướng
+        - Ảnh bìa và trình phát
+        - Kéo hoặc thu gọn trình phát
+        - Menu và cài đặt
+        - Hiệu năng
+        - Tài liệu hoặc đường dẫn tải
+        - Khác
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Thiết bị và phiên bản
+      description: Ghi mẫu máy, Android, phiên bản Mochy và module nếu có. Với lỗi tài liệu, ghi trình duyệt và trang đang xem.
+      placeholder: "Pixel 7 · Android 15 · Mochy (phiên bản) · Liquid Glass 2.8.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Môi trường
+      options:
+        - Mochy gốc
+        - Mochy có bản vá Android
+        - Kiểm thử Skia hoặc GLES
+        - Trình duyệt
+        - Chưa rõ
+  - type: input
+    id: appearance
+    attributes:
+      label: Cấu hình đang dùng
+      placeholder: "Live Glass · Card · Glass buttons bật · Refraction 1.00"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      description: Nêu thao tác theo thứ tự và cho biết lỗi xảy ra thường xuyên đến đâu.
+      placeholder: |
+        1. Mở trình phát trên nền Dawn.
+        2. Kéo xuống nửa màn hình, sau đó đảo chiều.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Điều bạn mong đợi và điều thực tế xảy ra
+      description: Nếu có thể, kéo thả ảnh hoặc video ngắn vào đây. Với lỗi giật hình, ghi thêm tần số màn hình và chế độ tiết kiệm pin.
+    validations:
+      required: true

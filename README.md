@@ -1,94 +1,55 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/liquid-glass.webp" width="100%" alt="Liquid Glass · Giao diện kính cho Mochy Music trên Android">
+</p>
 
-<img src="docs/assets/hero.svg" width="100%" alt="Liquid Glass — Optics. Motion. Clarity." />
+<p align="center">
+  <a href="https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip"><img src="docs/assets/download.png" width="154" alt="Tải module 2.8.0"></a>&nbsp;&nbsp;<a href="docs/guide.md"><img src="docs/assets/guide.png" width="120" alt="Hướng dẫn"></a>
+</p>
 
-# Liquid Glass
+<p align="center">
+  <strong>Liquid Glass</strong> biến thanh điều hướng và các nút phát nhạc thành thấu kính.<br>
+  Kéo qua các tab để thấy dải màu uốn theo mép kính.
+</p>
 
-**Giao diện kính chuyển động cho Mochy Music.**
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/navigation-still.webp">
+    <img src="docs/assets/navigation.webp" width="100%" alt="Thấu kính lướt qua năm tab trên thanh điều hướng, làm cong dải sáng xanh và hồng ở bên dưới">
+  </picture>
+</p>
 
-[![Module 2.8.0](https://img.shields.io/badge/MODULE-2.8.0-6678b7?style=flat-square)](releases/)
-![Android](https://img.shields.io/badge/ANDROID-AGSL-3ddc84?style=flat-square)
-[![Module CI](https://github.com/stress-test/liquid_glass/actions/workflows/ci.yml/badge.svg)](https://github.com/stress-test/liquid_glass/actions/workflows/ci.yml)
-[![Issues](https://img.shields.io/github/issues/stress-test/liquid_glass?style=flat-square&color=8b9edd)](https://github.com/stress-test/liquid_glass/issues)
+## Chọn nền cho trình phát
 
-<br />
+Chọn **Flow** cho những dải sáng xanh tím hoặc **Dawn** cho gam cam ấm. Với **Live Glass**, màu ảnh bìa hòa vào nền mỗi khi đổi bài.
 
-[**Tải Liquid Glass 2.8.0**](https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip) · [Cài đặt](#cài-đặt) · [Kiến trúc](docs/architecture.md) · [Đóng góp](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+<img src="docs/assets/player.webp" width="100%" alt="So sánh cụm nút lùi, phát và chuyển bài trên nền Flow xanh tím và Dawn cam đỏ">
 
-</div>
+## Chỉnh độ khúc xạ
 
----
+Khi tăng **Refraction**, dải hồng uốn sâu hơn vào nút phát và hắt sáng lên mép dưới. Thử **0.50** nếu bạn muốn hiệu ứng nhẹ hơn mức mặc định **1.00**.
 
-## Trải nghiệm
+<img src="docs/assets/refraction.webp" width="100%" alt="Cùng một nút phát ở ba mức Refraction từ trái sang phải 0.00, 0.50 và 1.00">
 
-Liquid Glass kết hợp một giao diện nền đen với hiệu ứng khúc xạ và ánh sáng trên thanh điều hướng, ảnh bìa và trình phát. Module được thiết kế để làm việc với hệ thống giao diện của Mochy Music.
+[Ba cấu hình kính](docs/guide.md#ba-cấu-hình-kính) · [Xem ảnh tĩnh](docs/assets/navigation-still.webp)
 
-<table>
-<tr>
-<td width="50%">
-
-### Navigation
-Khúc xạ nội dung phía sau thanh điều hướng, với cấu hình kéo và thu gọn.
-
-</td>
-<td width="50%">
-
-### Player
-Kính trên ảnh bìa, ánh sáng viền và cụm điều khiển phát nhạc.
-
-</td>
-</tr>
-<tr>
-<td>
-
-### Live Glass
-Nền chuyển động trong trình phát.
-
-</td>
-<td>
-
-### Optical controls
-Tùy chỉnh Lens curvature, Edge depth và Drag refraction.
-
-</td>
-</tr>
-</table>
-
-> [!NOTE]
-> Banner là hình nhận diện thương hiệu, không phải ảnh chụp ứng dụng. Phiên bản hiện có là **2.8.0**; các cải tiến đang phát triển chưa mặc nhiên nằm trong bản phát hành đó.
+<sub>Banner là hình nhận diện. Các cảnh thử dùng Skia và shader 2.8.0. [Cách dựng hình](docs/architecture.md#hình-minh-họa) · [Kiểm tra trên Android](tests/devices.md)</sub>
 
 ## Cài đặt
 
-| Bước | Thao tác |
-| :--- | :--- |
-| 1 | [Tải module 2.8.0 (.mochyymodule.zip)](https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip) |
-| 2 | Mở **Settings → Module Manager → Add modules → Add from a file** trong Mochy |
-| 3 | Chọn trực tiếp tệp ZIP, không giải nén |
-| 4 | Mở **Mochy → Liquid glass** để tinh chỉnh hoặc bật Live Glass |
+1. [Tải Liquid Glass 2.8.0](https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip) và giữ nguyên tệp ZIP.
+2. Trong **Mochy Music**, mở **Settings → Module Manager → Add modules → Add from a file** rồi chọn tệp vừa tải.
+3. Mở **Mochy → Liquid glass** để chọn nền, bật **Glass buttons** và chỉnh độ trong của kính.
 
-Đây là module cho Mochy Music, không phải APK độc lập. Xem [hướng dẫn Android](android/README.md) nếu cần tích hợp bản vá thử nghiệm.
+[Khắc phục sự cố](docs/guide.md#khắc-phục-sự-cố) · [Mã SHA-256](docs/guide.md#kiểm-tra-gói-tải-về) · [Phiên bản](CHANGELOG.md)
 
-## Dành cho nhà phát triển
+## Phát triển
 
-```bash
-git clone https://github.com/stress-test/liquid_glass.git
-cd liquid_glass
-python3 tools/build.py
-```
+[![Module CI](https://github.com/stress-test/liquid_glass/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stress-test/liquid_glass/actions/workflows/ci.yml)
 
-Cần Python 3.10+ để đóng gói. Gói đầu ra nằm trong `dist/`. Build xác minh tệp tham chiếu, cài đặt, định danh, định dạng và CRC; không thay đổi các gói đã phát hành trong `releases/`.
+[Kiến trúc](docs/architecture.md) · [Đóng góp](CONTRIBUTING.md) · [Báo lỗi và đề xuất](https://github.com/stress-test/liquid_glass/issues/new/choose) · [Pull requests](https://github.com/stress-test/liquid_glass/pulls)
 
-| Thành phần | Mô tả |
-| :--- | :--- |
-| [src/](src/) | Manifest, shader và tài nguyên module |
-| [android/](android/) | Tích hợp Android thử nghiệm |
-| [tests/](tests/) | Bộ kiểm thử và bảng kiểm thiết bị |
-| [tools/](tools/) | Công cụ đóng gói |
-| [releases/](releases/) | Gói đã phát hành |
-| [team/](team/) | Phạm vi và tiêu chí nghiệm thu |
-| [docs/](docs/) | Kiến trúc và nhận diện |
-
-[Xem sơ đồ kiến trúc →](docs/architecture.md)
+<details>
+<summary><strong>Phân công và nhánh của 5 thành viên</strong></summary>
 
 ## Phân công cho 5 người
 
@@ -104,20 +65,20 @@ Mỗi người nhận một [Issue](https://github.com/stress-test/liquid_glass/
 
 Có thể bắt đầu song song từ cùng bản 2.8.0. Người 5 đo bản gốc trước. Người 2 là đầu mối ghép thay đổi `manifest.json`. Người 4 làm bản vá trên một bản sao Mochy riêng, không chặn việc đóng gói ZIP.
 
-## Quy trình đóng góp
+</details>
 
-Chuyển sang nhánh tương ứng với nhiệm vụ theo bảng trên, chỉ commit tệp thuộc phạm vi, chạy kiểm thử và mở Pull Request vào `main`. Liên kết Issue, mô tả cách tái hiện và kết quả thực tế.
-
-- [Hướng dẫn đóng góp](CONTRIBUTING.md)
-- [Báo lỗi hoặc đề xuất](https://github.com/stress-test/liquid_glass/issues/new/choose)
-- [Pull requests](https://github.com/stress-test/liquid_glass/pulls)
+<details>
+<summary><strong>Đóng gói và kiểm tra đồ họa trên Linux</strong></summary>
 
 ## Kiểm tra đồ họa
 
-Bộ kiểm thử dùng Python 3.12, Skia và Mesa trên Linux. Cần EGL và GLES 3.0. Trên Ubuntu:
+Cần Python 3.10+ để tạo gói ZIP trong `dist/`. Để chạy đầy đủ các bài kiểm tra như CI, dùng Python 3.12 trên Ubuntu với Mesa, EGL và GLES 3.0.
 
 ```bash
-sudo apt-get install libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
+git clone https://github.com/stress-test/liquid_glass.git
+cd liquid_glass
+sudo apt-get update
+sudo apt-get install -y python3-venv libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r tests/requirements.txt
@@ -127,28 +88,10 @@ python tests/motion.py
 python tests/gles.py
 ```
 
-| Kiểm tra | Phạm vi |
-| :--- | :--- |
-| Build | Cấu trúc gói, tham chiếu, CRC |
-| Render | Nút phát và 240 cấu hình shader |
-| Motion | Thay đổi nền, khúc xạ màu, kéo tab qua lại ở 41 vị trí |
-| GLES | Biên dịch và liên kết shader qua mô phỏng GLES 3.0 |
+[GitHub Actions](https://github.com/stress-test/liquid_glass/actions) lưu gói thử nghiệm và mã kiểm tra trong 14 ngày. Xem [phạm vi kiểm thử](CONTRIBUTING.md#kiểm-tra-trước-khi-mở-pr) trước khi gửi thay đổi.
 
-[GitHub Actions](https://github.com/stress-test/liquid_glass/actions) chứa kết quả CI và gói thử nghiệm khi workflow thành công. Gói CI không tự động trở thành bản phát hành chính thức.
-
-Kết quả mô phỏng không đại diện cho FPS điện thoại. Dùng [bảng kiểm máy thật](tests/devices.md) để nghiệm thu hiệu năng và trải nghiệm.
-
-## Giới hạn và nguồn
-
-Mochy gốc che nền trang khi mở khoảng 18% hành trình trình phát. Khi đó module tiếp tục lấy màu từ ảnh bìa và nền trình phát. [Bản vá Android thử nghiệm](android/README.md) dành riêng cho việc kéo dài hiệu ứng này. Bản vá đã được kiểm tra khả năng áp dụng lên mã nguồn gốc, chưa được build hay thử trên máy thật.
-
-Giao diện phát triển từ module Pearmochy do chủ dự án cung cấp. Dự án sử dụng định dạng module của [Mochy Music](https://github.com/realidkroo/Mochy-Music). Thông tin về dự án gốc và quyền sử dụng tài nguyên cần được giữ lại khi chia sẻ bản chỉnh sửa.
-
+</details>
 
 ---
 
-<div align="center">
-
-**Liquid Glass** · [Mochy Music](https://github.com/realidkroo/Mochy-Music) · [Changelog](CHANGELOG.md) · [Issues](https://github.com/stress-test/liquid_glass/issues)
-
-</div>
+Liquid Glass phát triển từ module **Pearmochy** do chủ dự án cung cấp và sử dụng định dạng module của [Mochy Music](https://github.com/realidkroo/Mochy-Music). Khi chia sẻ bản chỉnh sửa, hãy giữ thông tin ghi công và quyền sử dụng tài nguyên gốc.
