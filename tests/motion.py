@@ -51,3 +51,24 @@ red=lambda values:values[:,:,2]-values[:,:,0]
 print('upper sky, lower sky and inverted rim (BGR red-blue)',*[red(p)[j:j+5,78:90].mean() for j in (36,110,158)])
 assert red(p)[36:41,78:90].mean()>60 and red(p)[110:115,78:90].mean()<-60 and red(p)[158:163,78:90].mean()>50
 print('live inputs, hold, sliders, repeatability and colour inversion passed')
+
+# Isolate sheet travel from resize: vary morph on the same expanded mini.
+# This exercises the shader in the ZIP, not Android gesture dispatch or opacity.
+def sheet_frame(progress, quality, bend):
+    shader = glass(tex(bg, -311, -130), 360, 520, 22, 1, kind=1, rd=38,
+                   morph=progress, quality=quality, sheetBend=bend)
+    return draw(surface(404, 564), shader).toarray().astype('float32')
+
+
+stops = (0, .18, .5, .8, 1)
+for quality in (0, 1):
+    frames = {p: sheet_frame(p, quality, 1) for p in stops}
+    for a, b in zip(stops, stops[1:]):
+        assert diff(frames[a], frames[b]) > .02, (quality, a, b)
+    for p in (*reversed(stops), .18, .5, .5, .18, 1, 0):
+        assert np.array_equal(frames[p], sheet_frame(p, quality, 1)), (quality, p)
+    # At zero the host stops sending morph. A fresh run must match the old fallback.
+    off = sheet_frame(0, quality, 0)
+    assert diff(off, frames[.5]) > .02
+    assert np.array_equal(off, sheet_frame(0, quality, 0))
+print('Sheet morph: 5 stops, hold, reversal, jumps and zero bend passed at both qualities')

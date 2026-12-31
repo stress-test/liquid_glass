@@ -14,6 +14,17 @@ def ensure(condition, message):
         raise ValueError(message)
 
 
+def verify_archive(path, files):
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        ensure(names[:1] == ['manifest.json'], 'Expected root manifest.json as the first entry')
+        ensure(len(names) == len(set(names)), 'Duplicate ZIP entry')
+        ensure(set(names) == files.keys(), 'Unexpected or missing module files')
+        ensure(z.testzip() is None, 'ZIP CRC failure')
+        for name in names:
+            ensure(z.read(name) == files[name], f'ZIP content differs: {name}')
+
+
 def compile_module():
     paths = [SRC/'manifest.json', *sorted((SRC/'shaders').glob('*.agsl')),
              *sorted((SRC/'images').glob('*.png'))]
@@ -61,12 +72,11 @@ def compile_module():
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
             z.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-    with zipfile.ZipFile(tmp) as z:
-        ensure(z.testzip() is None and {n: z.read(n) for n in z.namelist()} == files,
-               'ZIP verification failed')
+    verify_archive(tmp, files)
     tmp.replace(out)
     print(out.relative_to(ROOT), len(files), 'files')
     print('SHA256', hashlib.sha256(out.read_bytes()).hexdigest())
+    return out
 
 
 if __name__ == '__main__':
