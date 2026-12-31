@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip"><img src="docs/assets/download.png" width="154" alt="Tải module 2.8.0"></a>&nbsp;&nbsp;<a href="docs/guide.md"><img src="docs/assets/guide.png" width="120" alt="Hướng dẫn"></a>
+  <a href="https://stress-test.github.io/liquid_glass/"><img src="docs/assets/demo.png" width="135" alt="Thử trực tiếp"></a>&nbsp;&nbsp;<a href="https://github.com/stress-test/liquid_glass/raw/refs/heads/main/releases/Liquid-glass-2.8.0.mochyymodule.zip"><img src="docs/assets/download.png" width="138" alt="Tải bản 2.8.0"></a>
 </p>
 
 <p align="center">
   <strong>Liquid Glass</strong> biến thanh điều hướng và các nút phát nhạc thành thấu kính.<br>
-  Kéo qua các tab để thấy dải màu uốn theo mép kính.
+  Mở <a href="https://stress-test.github.io/liquid_glass/">bản demo</a> để kéo kính trên nền màu hoặc ảnh của bạn.
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@ Khi tăng **Refraction**, dải hồng uốn sâu hơn vào nút phát và hắt
 2. Trong **Mochy Music**, mở **Settings → Module Manager → Add modules → Add from a file** rồi chọn tệp vừa tải.
 3. Mở **Mochy → Liquid glass** để chọn nền, bật **Glass buttons** và chỉnh độ trong của kính.
 
-[Khắc phục sự cố](docs/guide.md#khắc-phục-sự-cố) · [Mã SHA-256](docs/guide.md#kiểm-tra-gói-tải-về) · [Phiên bản](CHANGELOG.md)
+[Hướng dẫn](docs/guide.md) · [Khắc phục sự cố](docs/guide.md#khắc-phục-sự-cố) · [Mã SHA-256](docs/guide.md#kiểm-tra-gói-tải-về) · [Phiên bản](CHANGELOG.md)
 
 ## Phát triển
 
