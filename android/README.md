@@ -53,6 +53,9 @@ Bảng dưới ghi **alpha của nền trình phát** theo mã nguồn gốc (`s
 ## Kết quả ngày 31/12/2026
 
 - Đã kiểm tra áp dụng trên cây nguồn sạch và kiểm tra đảo ngược ở đúng commit. Bốn kiểm thử JUnit 4.13.2 chạy trực tiếp trên JVM đều đạt. Phạm vi gồm tiền tố khi nhập ZIP, ID và giá trị thanh trượt, ngưỡng chụp, bán kính, độ mờ, giữ, đảo chiều và nhảy mốc.
+- **Build thành công** trên Linux x86-64 với Temurin 21.0.7, Gradle 9.3.1, SDK 37 và Build Tools 36.0.0. Đã chạy `:app:compileArm64FossDebugKotlin` và `:app:assembleArm64FossDebug` cùng lúc với `--no-configuration-cache --no-parallel --max-workers=1 --no-daemon -Pkotlin.compiler.execution.strategy=in-process`. Dùng heap 6656 MiB và G1GC để hạn chế bộ nhớ. AGP 9.0.0 cảnh báo chỉ được kiểm thử đến SDK 36.1.
+- Mochy 10.6.7 build #1328, `com.mochy.mochymusic.debug`, chỉ có `arm64-v8a`. Đã kiểm tra chữ ký debug v2, căn chỉnh ZIP, CRC và chuỗi `local.liquid_glass` trong DEX. Chạy lại bốn kiểm thử JVM với lớp LiquidSheet do Gradle biên dịch đều đạt. Không đưa APK hoặc khóa vào repo.
+- Đã đọc ZIP 2.8.0 gốc và [ZIP thử 2.8.1 từ PR #9](https://github.com/stress-test/liquid_glass/pull/9) bằng `WebModuleManifest.parse` và `LocalModule` của Mochy trên JVM. Cả hai có cùng ID `local.liquid_glass`, 22 trang, 50 cài đặt, thanh dưới, trình phát morph và shader `shaders/liquid_glass.agsl`. Đổi `sheetBend` từ 1 về 0 cho đúng hai giá trị ở đầu vào shader.
 - Chưa có điện thoại trong danh sách `adb devices -l`. Chưa kiểm tra cử chỉ thật, lời bài hát, đổi module, cài đặt và tốc độ khung hình trên Android.
 
 ## Xuất lại bản vá
