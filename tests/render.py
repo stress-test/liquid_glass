@@ -2,6 +2,7 @@ from runtime import *
 import re,zipfile,numpy as np
 z=zipfile.ZipFile(archive)
 names=z.namelist()
+rim_failures=[]
 assert not z.testzip()
 assert len(set(names))==len(names) and len(names)<200
 assert names[0]=='manifest.json' and all(('..' not in path and not path.startswith('/')) for path in names)
@@ -35,7 +36,10 @@ for fn in names:
   print('Skia compiled',fn)
   if "shoulder.agsl" in fn:
    res=draw(surface(640,1210),effect(compiled,size=[640,1210],density=2,cover=rgba(0xff0070c5))).toarray()
-   assert res[0:6,80:540,3].max()>65 and res[600,300,3]==0
+   top_alpha=int(res[0:6,80:540,3].max())
+   print(fn,'top alpha',top_alpha)
+   if top_alpha<=65:rim_failures.append(f'{fn}: top alpha {top_alpha}, expected >65')
+   assert res[600,300,3]==0
    continue
   if "cover.agsl" in fn:
    pic=sk.GradientShader.MakeLinear([sk.Point(0,0),sk.Point(75,85)],[0xff12153a,0xffffbd41,0xff6c3bec],None,sk.TileMode.kMirror)
@@ -43,7 +47,9 @@ for fn in names:
     pix=draw(surface(660,660),effect(compiled,pic,size=[660,660],density=2,bevel=bevel)).toarray()
     origpic=draw(surface(660,660),pic).toarray()
     assert np.allclose(origpic[150:450,150:450],pix[150:450,150:450],atol=1)
-    assert np.abs(pix[0:60].astype(float)-origpic[0:60]).max()>34
+    rim_delta=int(np.abs(pix[0:60].astype(float)-origpic[0:60]).max())
+    print(fn,'bevel',bevel,'rim delta',rim_delta)
+    if rim_delta<=34:rim_failures.append(f'{fn} bevel={bevel}: rim delta {rim_delta}, expected >34')
     assert np.all(pix[:,:,3]==255)
    continue
   if "scroll.agsl" in fn:
@@ -88,3 +94,4 @@ for d in [1,2,2.75,3.5]:
     if M:assert result[0,0,3]==0
     count+=1
 print(count,'glass render combinations passed')
+assert not rim_failures, '\n'.join(rim_failures)
