@@ -24,6 +24,61 @@ for opt in m['settings']:
  if opt['type']=='select':assert opt['default'] in [k['value'] for k in opt['options']],opt
  if opt['type']=='slider':assert opt['min']<=opt['default']<=opt['max']
 print('ZIP CRC, references, settings OK',len(names),len(ref),len(data.encode()),len(keys))
+
+def check_navigation(program):
+ bar=m['bar']
+ pages={p['id']:p for p in m['pages']}
+ routes=[t.get('page',t.get('tab')) for t in bar['tabs']]
+ assert routes==['home','explore','mochy','library','search']
+ assert all(pages[r]['background']['color']=='#000000' for r in routes)
+ editor=m['player']['editor']
+ assert editor=='liquid_glass_settings' and pages[editor]['title']=='Liquid glass'
+ assert pages[editor]['inSettings'] and any(b.get('page')==editor for b in pages['mochy']['blocks'])
+ assert bar['shader']=='shaders/scroll.agsl' and bar['uniforms']['glints'].split('|')[0]=='$glints'
+ assert bar['collapse']['standalone']=='search' and bar['collapse']['mergeMini']
+
+ # Mochy supplies the pill rectangle in bar pixels, including row padding.
+ pad=2*bar['ends']
+ width=2*(bar['designWidth']-2*bar['side'])
+ height=2*bar['height']
+ orb=2*bar['collapse']['height']
+ slot=(width-2*pad)/len(routes)
+ def rim(f=0,idx=0,lift=0,**changes):
+  w,h=round(width+(orb-width)*f),round(height+(orb-height)*f)
+  x=pad+idx*slot
+  rect=[x+4,16,x+slot-4,h-16] if f==0 else [0]*4
+  opts=dict(size=[w,h],density=2,barFold=f,pagePull=0,pageSpeed=0,pageScroll=f,
+            pill=rect,pillLift=lift,pillShown=int(f==0),glints=settings['glints'])
+  opts.update(changes)
+  buf=draw(surface(w,h),effect(program,**opts)).toarray(alphaType=sk.AlphaType.kPremul_AlphaType)
+  assert np.all(buf[:,:,:3]<=buf[:,:,3:4]) and not buf[h//2,w//2,3]
+  return buf[:,:,3]
+
+ for f in [0,0.25,0.5,0.75,1]:
+  assert (rim(f).max()>24)==(0<f<1)
+ assert not rim(pageScroll=1,pagePull=1).any()  # scrolled but stationary
+ assert not rim(lift=1,pillShown=0).any()
+ assert not rim(lift=1,pageSpeed=1,glints=0).any()
+ assert not rim(f=1,pageSpeed=1).any()
+ peaks=[rim(pageSpeed=0.4,pageScroll=s,pagePull=min(1,3.75*s))[1].argmax() for s in (0,.2,.5,1)]
+ assert np.all(np.diff(peaks)>0),peaks
+
+ # No snapping at the four boundaries, even on a moving page or after reversal.
+ def trace(idx):
+  return rim(idx=idx,lift=1,pageSpeed=0.4,pagePull=1)[1]
+ frames=[trace(i/10) for i in range(41)]
+ for i in range(40,-1,-1):
+  row=frames[i]
+  expected=pad+(i/10+0.5)*slot
+  peak=np.flatnonzero(row>=0.97*row.max()).mean()+0.5
+  assert row.max()>24 and abs(peak-expected)<2,(i,peak,expected)
+  assert np.array_equal(row,trace(i/10))
+ for left in range(4):
+  # At the midpoint Mochy rounds up. Follow the settling pill to that tab.
+  levels=[rim(idx=left+0.5+t/2,lift=1-t).max() for t in (0,.25,.5,.75,1)]
+  assert all(a>b for a,b in zip(levels,levels[1:])) and levels[-1]==0,levels
+ print('Navigation OK: 5 tabs, 41 positions both ways, 4 releases, scroll and fold')
+
 for fn in names:
  if fn.endswith('.png'):
   assert sk.Image.MakeFromEncoded(z.read(fn))
@@ -47,11 +102,7 @@ for fn in names:
     assert np.all(pix[:,:,3]==255)
    continue
   if "scroll.agsl" in fn:
-   for f in [0,0.25,0.5,0.75,1]:
-    w=int(700-604*f); h=int(122-26*f)
-    opts=dict(size=[w,h],density=2.0,barFold=f,pagePull=0,pageSpeed=0,pageScroll=f,pillLift=0)
-    buf=draw(surface(w,h),effect(compiled,**opts)).toarray()
-    assert (buf[:,:,3].max()>24)==(0<f<1) and not buf[h//2,w//2,3]
+   check_navigation(compiled)
    continue
   if 'liquid_glass' not in fn:
    for t in [0,55,1500]:

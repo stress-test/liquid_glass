@@ -1,38 +1,57 @@
-// Thin specular highlights behind the tab glyphs. No time clock, no extra
-// capture. The page and native spring supply every motion sample.
+// Rim light behind the tabs, driven by Mochy's live geometry and scroll state.
 uniform float2 size;
 uniform float density;
 uniform float pageScroll;
 uniform float pagePull;
 uniform float pageSpeed;
 uniform float barFold;
+uniform float4 pill;
+uniform float pillShown;
 uniform float pillLift;
+uniform float glints;
 
 float band(float x) { return 1.0 / (1.0 + x * x); }
 
 half4 main(float2 p) {
     float f = clamp(barFold, 0.0, 1.0);
-    float pull = clamp(pagePull, 0.0, 1.0);
+    float lift = smoothstep(0.0, 1.0, pillLift) * clamp(pillShown, 0.0, 1.0);
+    float drag = lift * (1.0 - smoothstep(0.0, 0.35, f));
+
+    // Pull and offset can stay nonzero after a fling. Use them only for
+    // position, and let speed fade the light back out when the list stops.
     float v = clamp(abs(pageSpeed), 0.0, 1.0);
-    float s = clamp(pageScroll, 0.0, 1.0);
-    float squeeze = f * (1.0 - f) * 4.0;
-    float strength = max(squeeze, max(sqrt(v), pull));
-    if (strength < 0.001) return half4(0.0);
-    float dp = max(0.5,density);
+    float scroll = smoothstep(0.0, 0.035, v) * v / (0.18 + 0.82 * v);
+    float squeeze = 4.0 * f * (1.0 - f);
+    float motion = mix(scroll * (1.0 - f), 1.0, squeeze);
+    float trail = motion * (1.0 - drag);
+    float strength = drag + trail;
+    float gain = clamp(glints, 0.0, 1.0);
+    if (strength * gain < 0.001) return half4(0.0);
+
+    float dp = max(0.5, density);
     float2 h = max(0.5 * size, float2(1.0));
     float2 xy = p - h;
-    float r = min(h.x,h.y);
+    float r = min(h.x, h.y);
     float2 v0 = abs(xy) - h + r;
-    float z = (r - length(max(v0,float2(0.0))) - min(0.0,max(v0.x,v0.y))) / dp;
+    float z = (r - length(max(v0, float2(0.0))) - min(0.0, max(v0.x, v0.y))) / dp;
     if (z < 0.0 || z > 12.0) return half4(0.0);
-    float path = 0.67 - 1.27 * f - 0.33 * s + 0.27 * pull;
+
+    // Follow both springs of the stretched pill, including fractional slots.
+    float center = 0.5 * (pill.x + pill.z);
+    float spread = max(8.0 * dp, 0.46 * (pill.z - pill.x));
+    float finger = band((p.x - center) / spread);
     float x = xy.x / h.x;
-    float along = xy.y < 0.0 ? x + path : x - path;
-    float glint = band(along*4.7);
-    float gleam = band((z - 0.6)*2.5) * (0.085 + 0.51 * glint);
-    float roll = band((z - 1.72 - 3.25 * strength - 0.6*x*x)*0.77) * (0.02 + glint*0.17);
-    float a = (gleam + roll) * strength * (1.0 - 0.55*clamp(pillLift,0.0,1.0))
-        * (1.0 - smoothstep(8.0,12.0,z));
-    float3 rgb = mix(float3(0.68,0.86,1.0),float3(1.0,0.98,0.91),smoothstep(-1.0,1.0,-xy.y/h.y));
-    return half4(rgb*a,a);
+    float y = xy.y / h.y;
+    float path = 0.68 - 0.40 * clamp(pagePull, 0.0, 1.0) - 0.56 * clamp(pageScroll, 0.0, 1.0);
+    float sweep = band((x - y * mix(path, -0.62, f)) * 4.7);
+    float focus = drag * finger + trail * sweep;
+
+    float gleam = band((z - 0.6) * 2.5) * (0.085 * strength + 0.51 * focus);
+    float roll = band((z - 1.72 - 3.25 * strength - 0.6 * x * x) * 0.77)
+        * (0.02 * strength + 0.17 * focus);
+    // Feather the outer half pixel as the rounded ends change size.
+    float edge = smoothstep(0.0, 0.5, z * dp) * (1.0 - smoothstep(8.0, 12.0, z));
+    float a = (gleam + roll) * gain * edge;
+    float3 rgb = mix(float3(0.68, 0.86, 1.0), float3(1.0, 0.98, 0.91), smoothstep(-1.0, 1.0, -y));
+    return half4(rgb * a, a);
 }

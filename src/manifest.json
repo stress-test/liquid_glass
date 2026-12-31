@@ -896,11 +896,11 @@
    "mergeWhenExpanded": true,
    "mergeMini": true,
    "height": 48,
-   "gap": 10,
-   "stiffness": 150,
-   "damping": 0.8,
-   "follow": 1.0,
-   "gel": 0.6
+   "gap": 16,
+   "stiffness": 320,
+   "damping": 1.0,
+   "follow": 0.42,
+   "gel": 0.16
   },
   "motion": {
    "transition": "spring",
@@ -919,8 +919,11 @@
   "cases": [
    {
     "when": "searchApart",
+    "height": 56,
+    "maxFit": 1,
     "collapse": {
-     "mergeWhenExpanded": false
+     "mergeWhenExpanded": false,
+     "gap": 22
     }
    },
    {
@@ -1099,7 +1102,7 @@
    }
   },
   "ends": 14,
-  "swell": 0.04,
+  "swell": 0.025,
   "wide": {
    "designWidth": 844,
    "maxFit": 1,
@@ -1114,7 +1117,7 @@
    "swell": 0.02,
    "collapse": {
     "height": 46,
-    "gap": 13
+    "gap": 18
    },
    "cases": [
     {
@@ -1409,7 +1412,10 @@
    }
   },
   "shade": false,
-  "shader": "shaders/scroll.agsl"
+  "shader": "shaders/scroll.agsl",
+  "uniforms": {
+   "glints": "$glints|0.75"
+  }
  },
  "mini": {
   "align": "start",
@@ -1455,11 +1461,11 @@
    }
   ],
   "height": 48,
-  "side": 20,
+  "side": 32,
   "wide": {
    "height": 48,
-   "side": 24,
-   "widest": 640
+   "side": 32,
+   "widest": 624
   },
   "beside": {
    "height": 64,
