@@ -44,14 +44,42 @@ python3 tests/motion.py
 python3 tests/gles.py
 ```
 
+## ZIP thử để nhập trực tiếp vào Mochy Music
+
+[Liquid-glass-2.8.1-qa.mochyymodule.zip](../releases/qa/Liquid-glass-2.8.1-qa.mochyymodule.zip) là bản ghép riêng để thử cài mới và cập nhật đè. Dùng **Add from a file** và chọn ZIP nguyên vẹn. Không cần cài app khác. Phần kính theo toàn bộ hành trình trong #4 cần hỗ trợ riêng từ app. Bản ZIP này không thay đổi `src/` của nhánh QA hoặc bản phát hành 2.8.0.
+
+Bản thử dùng các commit trên, giữ ID `liquid_glass` và đặt phiên bản trong gói thử là 2.8.1. Khi nhập tệp, Mochy thêm tiền tố thành `local.liquid_glass` cho cả hai phiên bản. Trong bản ghép thử, đã sửa hướng khúc xạ theo cạnh gần nhất, tăng độ dịch ảnh ở viền bìa và độ sáng vai kính. Các giá trị đo lại lần lượt là **39, 50 và 71**. Bộ kiểm tra ZIP, Skia, chuyển động, điều hướng, GLES và SQL đều đạt. Chưa thử nhập trên điện thoại. Bản phát hành chính thức vẫn chờ các thay đổi nguồn được ghép và người phụ trách #2 xác nhận phiên bản.
+
+SHA-256 của ZIP thử là `382296c212d1934a9735ac3ab8b4a89fa97d8b57537f805ed41145bda7e5fbe2`. Gói có một manifest ở gốc, 49 ảnh PNG và 8 shader. Để dựng lại trên Linux, dùng bản clone riêng có đủ lịch sử các nhánh. Các lệnh chỉ thay đổi bản sao thử trong thư mục tạm.
+
+```bash
+set -e
+tmp=$(mktemp -d)
+git archive 23f396b | tar -x -C "$tmp"
+git archive 24b55c9 src/shaders/liquid_glass.agsl | tar -x -C "$tmp"
+git archive 6d221c9 src/manifest.json src/shaders/scroll.agsl | tar -x -C "$tmp"
+git archive 8d6fc64 src/shaders/cover.agsl src/shaders/shoulder.agsl src/shaders/dawn.agsl src/shaders/flow.agsl | tar -x -C "$tmp"
+git show 0cd0db2:tests/render.py > "$tmp/base.py"
+git show 6d221c9:tests/render.py > "$tmp/nav.py"
+(
+  cd "$tmp"
+  git merge-file tests/render.py base.py nav.py
+  sed -i 's/"version": "2.8.0"/"version": "2.8.1"/' src/manifest.json
+  sed -i 's/gap.y-gap.x/gap.x-gap.y/;s/2.1+1.1\*clamp/4.3+1.55*clamp/' src/shaders/cover.agsl
+  sed -i 's/0.045+0.19\*sweep/0.075+0.32*sweep/' src/shaders/shoulder.agsl
+  python3 -B tools/qa.py
+)
+cmp "$tmp/dist/Liquid-glass-2.8.1.mochyymodule.zip" releases/qa/Liquid-glass-2.8.1-qa.mochyymodule.zip
+```
+
 ## Cài đặt trên điện thoại
 
 Dùng máy thử riêng. Ghi commit module, phiên bản Mochy, mã bản vá, mẫu máy, Android, tần số quét, độ sáng, chất lượng blur và trạng thái tiết kiệm pin. Giữ các thông số, bài nhạc và màn hình bắt đầu giống nhau. Chỉ chia sẻ ảnh và thông tin bài hát được phép công bố.
 
 | App tại commit Mochy `079c5e5` | Cài mới 2.8.0 | Cài mới bản tích hợp | Cập nhật từ 2.8.0 |
 |---|---|---|---|
-| ARM64 FOSS debug gốc | Chưa thử | Chờ bản tích hợp | Chờ bản tích hợp |
-| ARM64 FOSS debug đã vá | Chưa thử | Chờ bản tích hợp | Chờ bản tích hợp |
+| ARM64 FOSS debug gốc | Chưa thử | Chưa thử | Chưa thử |
+| ARM64 FOSS debug đã vá | Chưa thử | Chưa thử | Chưa thử |
 
 1. Với mỗi bản app, bắt đầu từ hồ sơ thử chưa có module. Vào Settings → Module Manager → Add modules → Add from a file. Chọn ZIP nguyên vẹn.
 2. Để thử cập nhật, đặt Drag refraction thành 0,5 trên 2.8.0 rồi nhập ZIP phiên bản cao hơn cùng ID `liquid_glass` mà không gỡ module. Mở lại app, kiểm tra chỉ có một module, phiên bản mới, giá trị cài đặt và đường dẫn Mochy → Liquid glass.
