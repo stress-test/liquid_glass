@@ -1,26 +1,31 @@
-// The player's upper shoulder rides on its actual sheet, over the moving
-// artwork. Only a colour is available to this transparent lighting pass.
+// Soft lighting on the native player sheet, synchronized with the artwork.
+// No independent animation or time uniform: pause stays visually stable.
 uniform float2 size;
 uniform float density;
 layout(color) uniform half4 cover;
 float band(float x) { return 1.0/(1.0+x*x); }
 half4 main(float2 p) {
     float dp = max(0.5,density);
-    float x = p.x/max(1.0,size.x)*2.0-1.0;
-    float y = p.y/dp;
-    float side = min(p.x,size.x-p.x)/dp;
-    if (y>76.0 && side>10.0) return half4(0.0);
-    float sweep = band((x+0.52)*3.45) + 0.84*band((x-0.70)*4.6);
-    float shoulder = band((y-0.94)*1.72)*(0.126+0.60*sweep);
-    float caustic = band((y-6.2+3.8*x*x)*0.59)*(0.045+0.165*sweep);
-    float reflection = 0.164*band((y-14.0+9.0*x*x)*0.096)*sweep;
-    float edge = band((side-0.74)*2.18)*(0.061+0.31*band((y-37.0)*0.03));
-    float a = (shoulder+caustic+reflection)*(1.0-smoothstep(43.0,76.0,y))*smoothstep(6.0,20.0,side)
-            + edge*(1.0-smoothstep(6.0,10.0,side));
-    float3 tone = float3(cover.rgb);
-    tone /= max(0.47,max(tone.r,max(tone.g,tone.b)));
-    float3 white = mix(float3(0.79,0.92,1.0),float3(1.0,0.97,0.91),0.5-0.50*x);
-    float3 key = mix(white,tone,smoothstep(0.4,10.0,y)*0.60);
-    a = clamp(a,0.0,0.96);
+    float width = max(size.x,1.0);
+    float x = p.x/width*2.0-1.0;
+    float y = max(p.y,0.0)/dp;
+    float side = max(0.0,min(p.x,size.x-p.x))/dp;
+    if (y>74.0 && side>11.0) return half4(0.0);
+    float sweep = 0.6*band((x+0.48)*3.3) + 0.55*band((x-0.62)*4.1);
+    // Smoothly taper upper shine so it doesn't flash on a moving cover.
+    float topFade = 1.0-smoothstep(25.0,73.0,y);
+    float upper = (0.045+0.19*sweep)*band((y-1.4)*0.83);
+    float caustic = (0.025+0.09*sweep)*band((y-8.0+2.8*x*x)*0.50);
+    float shoulder = (upper+caustic)*topFade*smoothstep(2.5,16.0,side);
+    // A shallow, continuous side gradient avoids orientation-dependent seams.
+    float edge = 0.095*band((side-1.15)*0.85)*
+                 (1.0-smoothstep(3.5,12.0,side))*
+                 (1.0-smoothstep(4.0,70.0,y));
+    float a = clamp(shoulder+edge,0.0,0.36);
+    float3 tone = max(float3(cover.rgb),float3(0.0));
+    float luminance = dot(tone,float3(0.2126,0.7152,0.0722));
+    float3 white = mix(float3(0.83,0.94,1.0),float3(1.0,0.96,0.88),0.5-0.35*x);
+    float3 key = mix(white,tone/max(0.35,max(tone.r,max(tone.g,tone.b))),
+                     0.30*smoothstep(0.02,0.55,luminance));
     return half4(key*a,a);
 }
